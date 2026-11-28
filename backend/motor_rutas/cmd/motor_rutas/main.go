@@ -34,7 +34,7 @@ const (
 	plazoPing         = 2 * time.Second  // máximo para responder la sonda ready
 	plazoCabeceras    = 5 * time.Second  // evita clientes que envían cabeceras muy lento
 	plazoLectura      = 10 * time.Second // lectura completa de la petición
-	plazoEscritura    = 25 * time.Second // permite Catálogo (5s) + ORS (12s) sin cortar la respuesta
+	plazoEscritura    = 25 * time.Second // permite Catálogo (5s) + ORS (8s) sin cortar la respuesta
 	plazoInactividad  = 60 * time.Second // conexiones keep-alive sin uso
 	plazoApagadoSuave = 10 * time.Second // espera a peticiones en curso al apagar
 )

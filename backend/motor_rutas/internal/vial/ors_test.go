@@ -4,11 +4,15 @@ package vial
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danirc2024/Taller_integracion_III/backend/motor_rutas/internal/optimizacion"
 )
@@ -158,5 +162,74 @@ func TestTrazadoIncompletoNoMutaRuta(prueba *testing.T) {
 	errorObtenido := Nuevo(servidor.URL, "").Trazar(context.Background(), "pie", optimizacion.Coordenada{Lat: -38, Lon: -72}, &ruta)
 	if errorObtenido == nil || ruta.Total != 1234 || ruta.DistanciaKm != 7 || ruta.Tramos[0].Geometrias != nil {
 		prueba.Fatal("aceptó o publicó una respuesta incompleta")
+	}
+}
+
+// ===== Clasificación de fallos para logs =====
+
+// TestFallosDeRedSeClasificanSinURL comprueba que cada fallo de transporte se
+// reduce a una categoría diagnosticable sin incluir URL privada ni clave.
+func TestFallosDeRedSeClasificanSinURL(prueba *testing.T) {
+	const clave = "clave-de-prueba"
+	servidorLento := httptest.NewServer(http.HandlerFunc(func(respuesta http.ResponseWriter, peticion *http.Request) {
+		select {
+		case <-peticion.Context().Done():
+		case <-time.After(time.Second):
+		}
+	}))
+	defer servidorLento.Close()
+	servidorCuota := httptest.NewServer(http.HandlerFunc(func(respuesta http.ResponseWriter, peticion *http.Request) {
+		respuesta.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer servidorCuota.Close()
+
+	plazoCorto := 50 * time.Millisecond
+	for _, caso := range []struct {
+		nombre   string
+		origen   string
+		plazo    time.Duration
+		esperado string
+	}{
+		{"plazo", servidorLento.URL, plazoCorto, "plazo de consulta agotado"},
+		{"cuota", servidorCuota.URL, 0, "HTTP 429"},
+	} {
+		prueba.Run(caso.nombre, func(prueba *testing.T) {
+			contexto := context.Background()
+			if caso.plazo > 0 {
+				var cancelar context.CancelFunc
+				contexto, cancelar = context.WithTimeout(contexto, caso.plazo)
+				defer cancelar()
+			}
+			_, errorObtenido := Nuevo(caso.origen, clave).Matriz(contexto, "pie", optimizacion.Coordenada{}, []optimizacion.Sucursal{{ID: 1}})
+			if errorObtenido == nil {
+				prueba.Fatal("se esperaba un error")
+			}
+			mensaje := errorObtenido.Error()
+			if !strings.Contains(mensaje, caso.esperado) {
+				prueba.Fatalf("categoría inesperada: %q", mensaje)
+			}
+			if strings.Contains(mensaje, clave) || strings.Contains(mensaje, "http") || strings.Contains(mensaje, rutaServicio) {
+				prueba.Fatalf("el error filtra datos privados: %q", mensaje)
+			}
+		})
+	}
+}
+
+// TestClasificacionDNSYConexion cubre fallos que dependen de la red del equipo
+// con errores construidos, para no resolver nombres reales en la prueba.
+func TestClasificacionDNSYConexion(prueba *testing.T) {
+	urlPrivada := "http://ors-privado.interno/openrouteservice/v2/matrix/foot-walking"
+	for _, caso := range []struct {
+		errorRed error
+		esperado string
+	}{
+		{&url.Error{Op: "Post", URL: urlPrivada, Err: &net.DNSError{Err: "no such host", Name: "ors-privado.interno", IsNotFound: true}}, "DNS"},
+		{&url.Error{Op: "Post", URL: urlPrivada, Err: &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}}, "conexión rechazada"},
+		{&url.Error{Op: "Post", URL: urlPrivada, Err: errors.New("x")}, "ORS no disponible"},
+	} {
+		mensaje := clasificarErrorRed(caso.errorRed).Error()
+		if !strings.Contains(mensaje, caso.esperado) || strings.Contains(mensaje, "ors-privado") {
+			prueba.Fatalf("clasificación incorrecta o con URL: %q", mensaje)
+		}
 	}
 }

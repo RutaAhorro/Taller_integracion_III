@@ -23,8 +23,13 @@ Vite se utiliza para desarrollo y compilación.
 
 En **Mis listas**, seleccionar una lista y pulsar **Calcular ruta** abre
 `/route?lista=<UUID>`, protegida por sesión. La pantalla consulta
-`POST /api/v1/rutas/optimizar` por Gateway, enviando `lista_id`, `medio_transporte`,
-el origen opcional y la cookie HttpOnly. **Usar mi ubicación actual** solicita
+`POST /api/v1/rutas/optimizar` por Gateway con `lista_id`, el origen opcional y
+la cookie HttpOnly, sin `medio_transporte`: por defecto se muestra la ruta
+estimada, que no depende de ORS. Elegir un medio no consulta nada por sí solo;
+**Ver recorrido por calles** reenvía la solicitud con `medio_transporte`. Cambiar
+el origen vuelve a la ruta estimada. Si Motor responde 5xx (ORS sin configurar,
+sin cuota o sin red) o no hay camino para el medio, la pantalla repite una vez la
+solicitud sin modo y avisa, conservando tiendas, precios y no cubiertos. **Usar mi ubicación actual** solicita
 permiso solo al pulsar; no guarda las coordenadas en el perfil. Se puede volver
 al centro de Temuco. Si se rechaza el permiso o vence la solicitud, se informa
 y se conserva el origen anterior. En móvil se requiere HTTPS; localhost sirve
@@ -40,15 +45,17 @@ comprobarlo sin imprimir coordenadas personales en logs.
 Si el navegador entrega una posición equivocada, **Elegir punto de partida en
 el mapa** abre un selector independiente del resultado. Marcar, arrastrar o
 seleccionar el centro solo prepara un borrador; **Confirmar punto de partida**
-envía el origen y recalcula. Cancelar no cambia la ruta. No se consulta GPS ni
+envía el origen y recalcula la ruta estimada. Cancelar no cambia la ruta. No se consulta GPS ni
 se persiste el punto manual. El resultado lo identifica como elegido en el mapa,
 sin atribuirle precisión GPS. Se puede abrir incluso ante un error del cálculo.
 
 La recomendación muestra total de los artículos incluidos, ahorro frente a una
 sola tienda (o ausencia de comparación), distancia estimada con retorno al
-origen, paradas ordenadas y compra por sucursal. Con ORS configurado, muestra
-el mapa Leaflet/OpenStreetMap, geometría por calles y tiempo estimado del perfil,
-con máximo dos tiendas. **No incluye combustible ni costo del tiempo.**
+origen, paradas ordenadas y compra por sucursal. Tras **Ver recorrido por
+calles**, y con ORS configurado, muestra el mapa Leaflet/OpenStreetMap, geometría
+por calles y tiempo estimado del perfil, con máximo tres tiendas. Las teselas se
+cargan desde `tile.openstreetmap.org`, que recibe la zona visible y la IP del
+navegador; la pantalla lo indica junto al aviso de ubicación. **No incluye combustible ni costo del tiempo.**
 **Ver recorrido en el mapa** y los enlaces de cada parada llevan al mapa integrado.
 También se conserva la ubicación externa en Google Maps sin API key.
 Los artículos `no_cubiertos` se advierten como
@@ -114,10 +121,12 @@ Guardar URL y clave ORS en `.env` raíz. Con PostgreSQL, Catálogo y Gateway act
 docker compose up -d --build --no-deps motor_rutas frontend
 ```
 
-Abrir `http://localhost:3000`, seleccionar una lista, calcular, probar los tres
-perfiles, pedir ubicación y pulsar **Ver recorrido en el mapa**. Comprobar en
-Network el cuerpo con modo/origen y la respuesta con `fuente_recorrido: "ors_osm"`,
-tramos con geometría y `max_paradas: 2`. Probar también permiso denegado.
+Abrir `http://localhost:3000`, seleccionar una lista y calcular: Network debe
+mostrar un cuerpo sin `medio_transporte` y `fuente_recorrido: "haversine"`. Elegir
+un perfil, pedir ubicación y pulsar **Ver recorrido por calles**: el cuerpo lleva
+modo/origen y la respuesta `fuente_recorrido: "ors_osm"`, tramos con geometría y
+`max_paradas: 3`. Sin `RUTAS_ORS_URL`, el mismo botón debe mostrar el aviso y la
+ruta estimada. Probar también permiso denegado.
 No copiar cookies ni coordenadas personales a capturas de diagnóstico.
 
 El archivo Compose base inyecta `RUTAS_ORS_URL` y `RUTAS_ORS_API_KEY` solo en Motor.

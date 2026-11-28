@@ -4,12 +4,14 @@ package vial
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -19,8 +21,11 @@ import (
 
 // ===== Límites y contrato =====
 const (
-	rutaServicio          = "/openrouteservice"
-	PlazoCalculo          = 12 * time.Second // compartido entre Matrix y Directions por cálculo
+	rutaServicio = "/openrouteservice"
+	// PlazoCalculo es compartido por Matrix y Directions. Con Catálogo (5 s por
+	// defecto) y la lectura de la lista, el peor caso queda en ~14 s, con margen
+	// frente al corte de 20 s del gateway.
+	PlazoCalculo          = 8 * time.Second
 	maximoRespuesta       = 8 << 20
 	metrosPorKilometro    = 1000
 	maximoSucursales      = 10
@@ -211,14 +216,7 @@ func (cliente *Cliente) consultar(contexto context.Context, ruta string, cuerpo 
 	}
 	respuesta, errorObtenido := cliente.http.Do(peticion)
 	if errorObtenido != nil {
-		var errorCertificado x509.UnknownAuthorityError
-		if errors.As(errorObtenido, &errorCertificado) {
-			return errors.New("ORS: certificado TLS no confiable")
-		}
-		if errors.Is(errorObtenido, context.DeadlineExceeded) {
-			return errors.New("ORS: plazo de consulta agotado")
-		}
-		return errors.New("ORS no disponible")
+		return clasificarErrorRed(errorObtenido)
 	}
 	defer respuesta.Body.Close()
 	if respuesta.StatusCode != http.StatusOK {
@@ -232,6 +230,34 @@ func (cliente *Cliente) consultar(contexto context.Context, ruta string, cuerpo 
 		return errors.New("respuesta ORS inválida")
 	}
 	return nil
+}
+
+// clasificarErrorRed reduce un fallo de transporte a una categoría fija apta
+// para logs. Nunca usa errorObtenido.Error(): url.Error incluye la URL privada.
+func clasificarErrorRed(errorObtenido error) error {
+	var errorDNS *net.DNSError
+	var errorAutoridad x509.UnknownAuthorityError
+	var errorNombreCertificado x509.HostnameError
+	var errorCertificado *tls.CertificateVerificationError
+	var errorRed net.Error
+	var errorOperacion *net.OpError
+	switch {
+	case errors.As(errorObtenido, &errorDNS):
+		return errors.New("ORS: no se pudo resolver el nombre (DNS)")
+	case errors.As(errorObtenido, &errorAutoridad):
+		return errors.New("ORS: certificado TLS no confiable")
+	case errors.As(errorObtenido, &errorNombreCertificado), errors.As(errorObtenido, &errorCertificado):
+		return errors.New("ORS: certificado TLS inválido")
+	case errors.Is(errorObtenido, context.Canceled):
+		return errors.New("ORS: consulta cancelada por el cliente")
+	case errors.Is(errorObtenido, context.DeadlineExceeded),
+		errors.As(errorObtenido, &errorRed) && errorRed.Timeout():
+		return errors.New("ORS: plazo de consulta agotado")
+	case errors.As(errorObtenido, &errorOperacion) && errorOperacion.Op == "dial":
+		return errors.New("ORS: conexión rechazada o sin salida de red")
+	default:
+		return errors.New("ORS no disponible")
+	}
 }
 
 // numeroValido comprueba métricas finitas no negativas (cero es válido al coincidir puntos).

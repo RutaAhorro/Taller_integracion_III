@@ -1,4 +1,7 @@
 // Conecta lista, origen y perfil con Motor; pide ubicación únicamente por acción explícita.
+// Por defecto muestra la ruta estimada; el recorrido por calles (ORS) solo se
+// pide al pulsar "Ver recorrido por calles", para no gastar cuota ni depender
+// de ese proveedor al cambiar de medio u origen.
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Bike, CarFront, Footprints } from "lucide-react";
@@ -90,7 +93,19 @@ export function EstadoRecomendacion({
       </section>
     );
   if (estado.tipo === "resultado")
-    return <ResultadoRuta datos={estado.datos} nombres={nombres} />;
+    return (
+      <>
+        {estado.aviso && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-secondary/60 px-4 py-3 text-sm"
+          >
+            {estado.aviso}
+          </p>
+        )}
+        <ResultadoRuta datos={estado.datos} nombres={nombres} />
+      </>
+    );
 
   const codigo =
     estado.error instanceof ErrorSolicitudRutas ? estado.error.estado : null;
@@ -143,6 +158,9 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
   const seleccionValida = esListaIDValida(listaID);
   const [medioTransporteSeleccionado, setMedioTransporteSeleccionado] =
     useState<MedioTransporte>("vehiculo");
+  // null = ruta estimada; un medio solo se fija con la acción explícita.
+  const [medioSolicitado, setMedioSolicitado] =
+    useState<MedioTransporte | null>(null);
   const [origen, setOrigen] = useState<{ lat: number; lon: number } | null>(
     null,
   );
@@ -162,9 +180,23 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
   );
   const { estado, nombres, recalcular } = useRutaLista(
     listaID,
-    medioTransporteSeleccionado,
+    medioSolicitado ?? undefined,
     origen,
   );
+  const recorridoVialVigente =
+    estado.tipo === "resultado" &&
+    estado.datos.fuente_recorrido === "ors_osm" &&
+    estado.datos.medio_transporte === medioTransporteSeleccionado;
+  /** Pide el recorrido por calles una vez; repetir el mismo medio reintenta tras un fallo. */
+  function verRecorridoPorCalles() {
+    if (medioSolicitado === medioTransporteSeleccionado) recalcular();
+    else setMedioSolicitado(medioTransporteSeleccionado);
+  }
+  /** Cambiar el origen vuelve a la ruta estimada para no consultar ORS por cada cambio. */
+  function cambiarOrigen(punto: { lat: number; lon: number } | null) {
+    setOrigen(punto);
+    setMedioSolicitado(null);
+  }
   /** Solicita permiso sin persistir coordenadas ni consultar ubicación al entrar. */
   function usarUbicacion() {
     setSeleccionandoOrigen(false);
@@ -181,7 +213,7 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
       (posicion) => {
         if (numeroSolicitud !== solicitudUbicacion.current) return;
         setUbicando(false);
-        setOrigen({
+        cambiarOrigen({
           lat: posicion.coords.latitude,
           lon: posicion.coords.longitude,
         });
@@ -276,9 +308,9 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                       Medio de transporte
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Elige cómo viajar. Se recalcula el recorrido por calles
-                      para ese perfil, con hasta tres tiendas y regreso al
-                      origen.
+                      La ruta se muestra estimada. Elige cómo viajar y pulsa
+                      “Ver recorrido por calles” para trazarla en el mapa con
+                      ese perfil, hasta tres tiendas y regreso al origen.
                     </p>
                   </div>
                   <span className="rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -311,6 +343,24 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                     ))}
                   </div>
                 </fieldset>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    onClick={verRecorridoPorCalles}
+                    disabled={
+                      estado.tipo === "cargando" || recorridoVialVigente
+                    }
+                  >
+                    Ver recorrido por calles
+                  </Button>
+                  {estado.tipo === "resultado" &&
+                    estado.datos.fuente_recorrido === "ors_osm" &&
+                    !recorridoVialVigente && (
+                      <p className="text-xs text-muted-foreground">
+                        El mapa muestra el medio calculado antes; pulsa el botón
+                        para trazar el medio elegido.
+                      </p>
+                    )}
+                </div>
                 <div className="space-y-3 border-t border-border pt-3">
                   <p className="text-sm">
                     <strong>Punto de partida:</strong>{" "}
@@ -345,7 +395,7 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                       onClick={() => {
                         solicitudUbicacion.current++;
                         setUbicando(false);
-                        setOrigen(null);
+                        cambiarOrigen(null);
                         setOrigenManual(false);
                         setSeleccionandoOrigen(false);
                         setPrecisionUbicacion(null);
@@ -362,21 +412,24 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                       confirmar={(punto) => {
                         solicitudUbicacion.current++;
                         setUbicando(false);
-                        setOrigen(punto);
+                        cambiarOrigen(punto);
                         setOrigenManual(true);
                         setPrecisionUbicacion(null);
                         setSeleccionandoOrigen(false);
                         setAvisoUbicacion(
-                          "Punto de partida confirmado en el mapa. Se recalcula la ruta desde ese lugar.",
+                          "Punto de partida confirmado en el mapa. Se recalcula la ruta estimada desde ese lugar.",
                         );
                       }}
                     />
                   )}
                   <p className="text-xs text-muted-foreground">
-                    La ubicación solo se solicita con tu permiso. El Motor envía
-                    el origen y las sucursales a openrouteservice para calcular.
-                    No se guarda en tu perfil. En móvil se necesita HTTPS;
-                    localhost permite la prueba local.
+                    La ubicación solo se solicita con tu permiso y no se guarda
+                    en tu perfil. Al pedir el recorrido por calles, el Motor
+                    envía el origen y las sucursales a openrouteservice. Los
+                    mapas cargan teselas desde los servidores de OpenStreetMap,
+                    que reciben la zona visible y la dirección IP de tu
+                    navegador. En móvil se necesita HTTPS; localhost permite la
+                    prueba local.
                   </p>
                   {avisoUbicacion && (
                     <p role="status" className="text-sm">

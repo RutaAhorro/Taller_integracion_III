@@ -174,6 +174,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 	if solicitud.MedioTransporte != "" {
 		opcionesOpt.MaxParadas = min(opcionesOpt.MaxParadas, maximoParadasViales)
 		if manejador.opciones.Vial == nil {
+			manejador.opciones.Log.Warn("ors_no_configurado", "medio", solicitud.MedioTransporte)
 			escribirError(respuesta, http.StatusServiceUnavailable, "El servicio de recorridos por calles no está disponible.", "")
 			return
 		}
@@ -222,6 +223,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 		var errorVial error
 		entrada.Viales, errorVial = manejador.opciones.Vial.Matriz(contextoVial, solicitud.MedioTransporte, entrada.Origen, entrada.Sucursales)
 		if errorVial != nil || entrada.Viales == nil {
+			manejador.registrarFalloVial("matriz", solicitud.MedioTransporte, errorVial)
 			escribirError(respuesta, http.StatusServiceUnavailable, "El servicio de recorridos por calles no está disponible.", "")
 			return
 		}
@@ -238,6 +240,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 	}
 	if solicitud.MedioTransporte != "" {
 		if errorTrazado := manejador.opciones.Vial.Trazar(contextoVial, solicitud.MedioTransporte, entrada.Origen, &resultado.Ruta); errorTrazado != nil {
+			manejador.registrarFalloVial("trazado", solicitud.MedioTransporte, errorTrazado)
 			escribirError(respuesta, http.StatusServiceUnavailable, "El servicio de recorridos por calles no está disponible.", "")
 			return
 		}
@@ -372,6 +375,17 @@ func construirEntradaOptimizacion(
 			UmbralAhorro:       opciones.UmbralAhorro,
 		},
 	}
+}
+
+// registrarFalloVial deja un aviso para diagnosticar DNS, TLS, plazo o HTTP
+// 401/429/5xx de ORS. El error del cliente vial ya es una categoría fija: no
+// contiene URL, cuerpo, coordenadas ni la clave del proveedor.
+func (manejador *handlerListas) registrarFalloVial(etapa, medio string, errorVial error) {
+	motivo := "matriz ORS vacía"
+	if errorVial != nil {
+		motivo = errorVial.Error()
+	}
+	manejador.opciones.Log.Warn("ors_error", "etapa", etapa, "medio", medio, "error", motivo)
 }
 
 // responderErrorCalculo traduce los errores de optimizacion.Calcular al código

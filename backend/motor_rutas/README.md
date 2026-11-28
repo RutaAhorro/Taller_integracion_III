@@ -11,7 +11,7 @@ Por cálculo se hace **una petición Matrix** con origen y sucursales. Go evalú
 la matriz dirigida y las ofertas, con máximo tres tiendas. Después se hace
 **una petición Directions** con el orden elegido y el retorno, usando el mismo
 perfil y criterio `fastest`. No se consulta cada pareja por separado. Hay un
-plazo global de 12 s para ambas peticiones; no hay reintentos automáticos.
+plazo global de 8 s para ambas peticiones; no hay reintentos automáticos.
 Un tramo null se considera desconectado. Las métricas finales del recorrido
 dibujado proceden de Directions; no se modifica la asignación de productos.
 
@@ -46,7 +46,11 @@ docker compose up -d --build --no-deps motor_rutas frontend
 ```
 
 El archivo Compose adicional de la prueba anterior fue retirado. Sin clave
-los CRUD siguen operativos, pero el frontend vial informa que falta el proveedor.
+los CRUD y la ruta estimada (sin `medio_transporte`) siguen operativos. Una
+solicitud vial responde 503 y registra `ors_no_configurado`; cada fallo de ORS
+registra `ors_error` con etapa, medio y una categoría fija (DNS, TLS, plazo,
+conexión o HTTP 401/429/5xx), sin URL, cuerpo, coordenadas ni clave. El frontend
+repite entonces la solicitud sin modo y muestra un aviso.
 Las pruebas normales `go test ./...` no consumen cuota ni usan BD compartida.
 `TestEndpointConORSReal` requiere `ORS_VIAL_TEST=1`, `RUTAS_ORS_URL` y
 `RUTAS_ORS_API_KEY`: consume tres Matrix y tres Directions, con puntos públicos
