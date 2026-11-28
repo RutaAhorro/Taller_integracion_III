@@ -16,6 +16,8 @@ const crearModulo = (codigo) =>
 /** Transpila únicamente para Node y sustituye las dependencias indicadas. */
 async function cargar(ruta, dependencias = {}) {
   let fuente = await readFile(new URL(ruta, import.meta.url), "utf8");
+  // El CSS de Leaflet lo procesa Vite; Node solo verifica el componente sin DOM.
+  fuente = fuente.replace('import "leaflet/dist/leaflet.css";', "");
   fuente = fuente.replace("import.meta.env.VITE_API_URL", '"/api/v1/"');
   for (const [nombre, destino] of Object.entries(dependencias)) {
     fuente = fuente
@@ -65,6 +67,30 @@ const resultado = await cargar("../src/features/rutas/ResultadoRuta.tsx", {
   "./presentacion-ruta": presentacion.url,
 });
 const { ResultadoRuta, enlaceGoogleMaps } = resultado.modulo;
+const selectorOrigen = await cargar(
+  "../src/features/rutas/SelectorOrigen.tsx",
+  {
+    react: import.meta.resolve("react"),
+    "@/components/ui/button": crearModulo(`
+    import { createElement } from ${JSON.stringify(import.meta.resolve("react"))};
+    export const Button = ({ children, variant, ...propiedades }) => createElement("button", propiedades, children);
+  `),
+  },
+);
+
+test("el selector manual exige marcar y confirmar sin solicitar ubicación al renderizar", () => {
+  const html = renderToStaticMarkup(
+    createElement(selectorOrigen.modulo.SelectorOrigen, {
+      inicial: null,
+      confirmar: () => assert.fail("No debe confirmar automáticamente."),
+      cancelar: () => {},
+    }),
+  );
+  assert.match(html, /Todavía no has marcado un punto/);
+  assert.match(html, /disabled=""[^>]*>Confirmar punto de partida/);
+  assert.match(html, /Usar centro del mapa/);
+  assert.match(html, /Cancelar selección/);
+});
 
 // ===== Cliente público =====
 
@@ -507,6 +533,11 @@ const reactHooks = crearModulo(`
       });
     }
   }
+  export function useRef(inicial) {
+    const indice = indiceEstado++;
+    if (indice === estados.length) estados.push({ current: inicial });
+    return estados[indice];
+  }
   export function confirmar() { for (const pendiente of pendientes.splice(0)) pendiente(); }
 `);
 const ciclo = await import(reactHooks);
@@ -518,9 +549,9 @@ const hook = await cargar("../src/features/rutas/useRutaLista.ts", {
 const { useRutaLista } = hook.modulo;
 
 /** Simula un render y la confirmación de sus efectos como los demás tests de hooks del proyecto. */
-function renderHook(listaID, reiniciar = false) {
+function renderHook(listaID, reiniciar = false, medio, origen) {
   ciclo.preparar(reiniciar);
-  const estado = useRutaLista(listaID);
+  const estado = useRutaLista(listaID, medio, origen);
   ciclo.confirmar();
   return estado;
 }
@@ -540,6 +571,91 @@ test("el hook no consulta ni optimización ni detalle con selección inválida",
   assert.equal(renderHook("lista-invalida").estado.tipo, "lista_invalida");
   assert.equal(renderHook(null).estado.tipo, "lista_invalida");
   assert.equal(renderHook(null).estado.tipo, "sin_lista");
+  ciclo.desmontar();
+});
+
+test("el hook envía modo y origen y cancela el cálculo anterior al cambiar de perfil", async (prueba) => {
+  const llamadas = [];
+  prueba.mock.method(globalThis, "fetch", async (url, opciones) => {
+    llamadas.push({
+      cuerpo: JSON.parse(opciones.body),
+      senal: opciones.signal,
+    });
+    return Response.json({ ...ejemplo, no_cubiertos: [] });
+  });
+  const origen = { lat: -38.7359, lon: -72.5904 };
+  renderHook(LISTA_ID, true, "vehiculo", origen);
+  await resolver();
+  renderHook(LISTA_ID, false, "bicicleta", origen);
+  await resolver();
+  assert.deepEqual(
+    llamadas.map((llamada) => llamada.cuerpo),
+    [
+      { lista_id: LISTA_ID, medio_transporte: "vehiculo", origen },
+      { lista_id: LISTA_ID, medio_transporte: "bicicleta", origen },
+    ],
+  );
+  assert.equal(llamadas[0].senal.aborted, true);
+  ciclo.desmontar();
+});
+
+const MENSAJE_SIN_RECORRIDO =
+  "El servicio de recorridos por calles no está disponible.";
+
+test("si el recorrido vial falla con 503, repite una vez sin modo y avisa conservando tiendas y precios", async (prueba) => {
+  const cuerpos = [];
+  prueba.mock.method(globalThis, "fetch", async (url, opciones) => {
+    if (url.includes("/listas/")) return Response.json({ articulos: [] });
+    const cuerpo = JSON.parse(opciones.body);
+    cuerpos.push(cuerpo);
+    if (cuerpo.medio_transporte)
+      return Response.json({ mensaje: MENSAJE_SIN_RECORRIDO }, { status: 503 });
+    return Response.json({ ...ejemplo, fuente_recorrido: "haversine" });
+  });
+  renderHook(LISTA_ID, true, "bicicleta");
+  await resolver();
+  await resolver();
+  const { estado } = renderHook(LISTA_ID, false, "bicicleta");
+  assert.deepEqual(cuerpos, [
+    { lista_id: LISTA_ID, medio_transporte: "bicicleta" },
+    { lista_id: LISTA_ID },
+  ]);
+  assert.equal(estado.tipo, "resultado");
+  assert.equal(estado.aviso, hook.modulo.AVISO_RECORRIDO_NO_DISPONIBLE);
+  assert.deepEqual(estado.datos.ruta, ejemplo.ruta);
+  assert.deepEqual(estado.datos.no_cubiertos, ejemplo.no_cubiertos);
+  ciclo.desmontar();
+});
+
+test("sin modo, un 503 de precios se muestra como error y no se repite", async (prueba) => {
+  let llamadas = 0;
+  prueba.mock.method(globalThis, "fetch", async () => {
+    llamadas++;
+    return Response.json({ mensaje: "Sin precios" }, { status: 503 });
+  });
+  renderHook(LISTA_ID, true);
+  await resolver();
+  await resolver();
+  const { estado } = renderHook(LISTA_ID);
+  assert.equal(estado.tipo, "error");
+  assert.equal(llamadas, 1);
+  ciclo.desmontar();
+});
+
+test("un 422 de negocio con modo no se degrada: la lista vacía sigue siendo un error", async (prueba) => {
+  let llamadas = 0;
+  prueba.mock.method(globalThis, "fetch", async () => {
+    llamadas++;
+    return Response.json(
+      { mensaje: "La lista no tiene artículos por comprar." },
+      { status: 422 },
+    );
+  });
+  renderHook(LISTA_ID, true, "pie");
+  await resolver();
+  await resolver();
+  assert.equal(renderHook(LISTA_ID, false, "pie").estado.tipo, "error");
+  assert.equal(llamadas, 1);
   ciclo.desmontar();
 });
 
@@ -731,6 +847,8 @@ const pagina = await cargar("../src/features/rutas/RutaLista.tsx", {
   ),
   "./rutas-api": api.url,
   "./ResultadoRuta": resultado.url,
+  "./MapaRuta": crearModulo("export const MapaRuta = () => null;"),
+  "./SelectorOrigen": crearModulo("export const SelectorOrigen = () => null;"),
   "./useRutaLista": crearModulo(
     'export const useRutaLista = () => ({ estado: { tipo: "sin_lista" }, nombres: {}, recalcular() {} });',
   ),
@@ -769,7 +887,7 @@ test("página muestra carga, ausencia de selección y acciones adecuadas a cada 
   }
 });
 
-test("la página de rutas presenta los cuatro medios de transporte con selección accesible", () => {
+test("la página de rutas presenta solo los tres medios viales con selección accesible", () => {
   const html = renderToStaticMarkup(
     createElement(
       MemoryRouter,
@@ -778,15 +896,103 @@ test("la página de rutas presenta los cuatro medios de transporte con selecció
     ),
   );
 
-  for (const etiqueta of [
-    "Vehículo particular",
-    "Transporte público",
-    "Bicicleta",
-    "A pie",
-  ])
+  for (const etiqueta of ["Vehículo particular", "Bicicleta", "A pie"])
     assert.ok(html.includes(etiqueta));
   assert.match(html, /type="radio"/);
-  assert.match(html, /La selección es visual por ahora/);
+  assert.equal((html.match(/type="radio"/g) || []).length, 3);
+  assert.doesNotMatch(html, /Transporte público|scooter/i);
+  assert.match(html, /Usar mi ubicación actual/);
+  assert.match(html, /Recorrido vial/);
+  assert.match(html, /Ver recorrido por calles/);
+  assert.match(html, /tile|teselas/i);
+});
+
+// ===== Página real con hook real y ORS sin configurar =====
+
+const escenarioPagina = crearModulo(`export const botones = [];`);
+const { botones: botonesPagina } = await import(escenarioPagina);
+const paginaReal = await cargar("../src/features/rutas/RutaLista.tsx", {
+  react: reactHooks,
+  "react-router-dom": import.meta.resolve("react-router-dom"),
+  "lucide-react": crearModulo(`
+    export const Bike = () => null;
+    export const CarFront = () => null;
+    export const Footprints = () => null;
+  `),
+  "@/app/routes": crearModulo(
+    'export const ROUTES = { LOGIN: "/login", LISTAS: "/listas" };',
+  ),
+  "@/components/ui/button": crearModulo(`
+    import { createElement } from ${JSON.stringify(import.meta.resolve("react"))};
+    import { botones } from ${JSON.stringify(escenarioPagina)};
+    export const Button = ({ children, variant, ...propiedades }) => {
+      botones.push({ children, ...propiedades });
+      return createElement('button', propiedades, children);
+    };
+  `),
+  "@/features/autenticacion/useAuth": crearModulo(
+    'export const useAuth = () => ({ user: { id: "cuenta" } });',
+  ),
+  "./rutas-api": api.url,
+  "./ResultadoRuta": resultado.url,
+  "./MapaRuta": crearModulo("export const MapaRuta = () => null;"),
+  "./SelectorOrigen": crearModulo("export const SelectorOrigen = () => null;"),
+  "./useRutaLista": hook.url,
+});
+
+/** Renderiza la página real y confirma sus efectos como un ciclo de React. */
+function renderPagina(reiniciar = false) {
+  ciclo.preparar(reiniciar);
+  botonesPagina.length = 0;
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [`/route?lista=${LISTA_ID}`] },
+      createElement(paginaReal.modulo.default),
+    ),
+  );
+  ciclo.confirmar();
+  return html;
+}
+
+test("con ORS sin configurar, la pantalla real muestra tiendas y precios y el botón vial degrada con aviso", async (prueba) => {
+  const cuerpos = [];
+  prueba.mock.method(globalThis, "fetch", async (url, opciones) => {
+    if (url.includes("/listas/")) return Response.json({ articulos: [] });
+    const cuerpo = JSON.parse(opciones.body);
+    cuerpos.push(cuerpo);
+    // Motor sin RUTAS_ORS_URL: cualquier modo vial responde 503.
+    if (cuerpo.medio_transporte)
+      return Response.json({ mensaje: MENSAJE_SIN_RECORRIDO }, { status: 503 });
+    return Response.json({ ...ejemplo, fuente_recorrido: "haversine" });
+  });
+  const tiendas = ejemplo.ruta.paradas.map((parada) => parada.nombre);
+
+  renderPagina(true);
+  await resolver();
+  let html = renderPagina();
+  assert.deepEqual(cuerpos, [{ lista_id: LISTA_ID }]);
+  for (const tienda of tiendas) assert.ok(html.includes(tienda), tienda);
+  assert.match(html, /8\.670/);
+
+  // Cambiar el medio no consulta Motor por sí solo.
+  botonesPagina
+    .find((boton) => boton.children === "Ver recorrido por calles")
+    .onClick();
+  renderPagina();
+  await resolver();
+  await resolver();
+  html = renderPagina();
+  assert.deepEqual(cuerpos.slice(1), [
+    { lista_id: LISTA_ID, medio_transporte: "vehiculo" },
+    { lista_id: LISTA_ID },
+  ]);
+  assert.ok(html.includes(hook.modulo.AVISO_RECORRIDO_NO_DISPONIBLE));
+  for (const tienda of tiendas) assert.ok(html.includes(tienda), tienda);
+  assert.match(html, /8\.670/);
+  // Sin pantalla de error: la degradación conserva el resultado.
+  assert.doesNotMatch(html, /Revisa tu compra|No pudimos consultar/);
+  ciclo.desmontar();
 });
 
 test("un error de cobertura muestra nombres, alcance y acciones, nunca el detalle técnico arbitrario", () => {
@@ -973,6 +1179,9 @@ test("ruta parcial explica el motivo de cada artículo y usa el nombre del motor
   assert.match(html, /Compra parcial/);
   assert.match(html, /Aceite maravilla 1 L/);
   assert.match(html, /exigiría visitar más tiendas que el máximo de paradas/);
-  assert.match(html, /Sin oferta vigente disponible en las sucursales evaluadas/);
+  assert.match(
+    html,
+    /Sin oferta vigente disponible en las sucursales evaluadas/,
+  );
   assert.ok(html.includes("Producto sin-oferta"));
 });

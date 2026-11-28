@@ -1,7 +1,10 @@
-// Integra la recomendación con la lista seleccionada y la sesión, sin mapa ni resultados simulados.
-import { useState } from "react";
+// Conecta lista, origen y perfil con Motor; pide ubicación únicamente por acción explícita.
+// Por defecto muestra la ruta estimada; el recorrido por calles (ORS) solo se
+// pide al pulsar "Ver recorrido por calles", para no gastar cuota ni depender
+// de ese proveedor al cambiar de medio u origen.
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Bike, BusFront, CarFront, Footprints } from "lucide-react";
+import { Bike, CarFront, Footprints } from "lucide-react";
 import { ROUTES } from "@/app/routes";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/autenticacion/useAuth";
@@ -11,11 +14,12 @@ import {
   mensajeErrorRuta,
   orientacionErrorRuta,
   productosSinCobertura,
+  type MedioTransporte,
 } from "./rutas-api";
+import { MapaRuta } from "./MapaRuta";
+import { SelectorOrigen } from "./SelectorOrigen";
 import { ArticulosSinCobertura, ResultadoRuta } from "./ResultadoRuta";
 import { useRutaLista, type EstadoRuta } from "./useRutaLista";
-
-type MedioTransporte = "vehiculo" | "publico" | "bicicleta" | "pie";
 
 const OPCIONES_TRANSPORTE: {
   valor: MedioTransporte;
@@ -23,7 +27,6 @@ const OPCIONES_TRANSPORTE: {
   Icono: typeof CarFront;
 }[] = [
   { valor: "vehiculo", etiqueta: "Vehículo particular", Icono: CarFront },
-  { valor: "publico", etiqueta: "Transporte público", Icono: BusFront },
   { valor: "bicicleta", etiqueta: "Bicicleta", Icono: Bike },
   { valor: "pie", etiqueta: "A pie", Icono: Footprints },
 ];
@@ -90,7 +93,19 @@ export function EstadoRecomendacion({
       </section>
     );
   if (estado.tipo === "resultado")
-    return <ResultadoRuta datos={estado.datos} nombres={nombres} />;
+    return (
+      <>
+        {estado.aviso && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-secondary/60 px-4 py-3 text-sm"
+          >
+            {estado.aviso}
+          </p>
+        )}
+        <ResultadoRuta datos={estado.datos} nombres={nombres} />
+      </>
+    );
 
   const codigo =
     estado.error instanceof ErrorSolicitudRutas ? estado.error.estado : null;
@@ -140,10 +155,86 @@ export function EstadoRecomendacion({
 
 /** El enlace de regreso conserva la selección; recalcular nunca modifica la lista. */
 function ContenidoRuta({ listaID }: { listaID: string | null }) {
-  const { estado, nombres, recalcular } = useRutaLista(listaID);
   const seleccionValida = esListaIDValida(listaID);
   const [medioTransporteSeleccionado, setMedioTransporteSeleccionado] =
     useState<MedioTransporte>("vehiculo");
+  // null = ruta estimada; un medio solo se fija con la acción explícita.
+  const [medioSolicitado, setMedioSolicitado] =
+    useState<MedioTransporte | null>(null);
+  const [origen, setOrigen] = useState<{ lat: number; lon: number } | null>(
+    null,
+  );
+  const [ubicando, setUbicando] = useState(false);
+  const [seleccionandoOrigen, setSeleccionandoOrigen] = useState(false);
+  const [origenManual, setOrigenManual] = useState(false);
+  const [precisionUbicacion, setPrecisionUbicacion] = useState<number | null>(
+    null,
+  );
+  const [avisoUbicacion, setAvisoUbicacion] = useState("");
+  const solicitudUbicacion = useRef(0);
+  useEffect(
+    () => () => {
+      solicitudUbicacion.current++;
+    },
+    [],
+  );
+  const { estado, nombres, recalcular } = useRutaLista(
+    listaID,
+    medioSolicitado ?? undefined,
+    origen,
+  );
+  const recorridoVialVigente =
+    estado.tipo === "resultado" &&
+    estado.datos.fuente_recorrido === "ors_osm" &&
+    estado.datos.medio_transporte === medioTransporteSeleccionado;
+  /** Pide el recorrido por calles una vez; repetir el mismo medio reintenta tras un fallo. */
+  function verRecorridoPorCalles() {
+    if (medioSolicitado === medioTransporteSeleccionado) recalcular();
+    else setMedioSolicitado(medioTransporteSeleccionado);
+  }
+  /** Cambiar el origen vuelve a la ruta estimada para no consultar ORS por cada cambio. */
+  function cambiarOrigen(punto: { lat: number; lon: number } | null) {
+    setOrigen(punto);
+    setMedioSolicitado(null);
+  }
+  /** Solicita permiso sin persistir coordenadas ni consultar ubicación al entrar. */
+  function usarUbicacion() {
+    setSeleccionandoOrigen(false);
+    if (!navigator.geolocation) {
+      setAvisoUbicacion(
+        "Este navegador no permite obtener tu ubicación. Puedes usar el centro de Temuco.",
+      );
+      return;
+    }
+    const numeroSolicitud = ++solicitudUbicacion.current;
+    setUbicando(true);
+    setAvisoUbicacion("");
+    navigator.geolocation.getCurrentPosition(
+      (posicion) => {
+        if (numeroSolicitud !== solicitudUbicacion.current) return;
+        setUbicando(false);
+        cambiarOrigen({
+          lat: posicion.coords.latitude,
+          lon: posicion.coords.longitude,
+        });
+        setOrigenManual(false);
+        setPrecisionUbicacion(posicion.coords.accuracy);
+        setAvisoUbicacion(
+          `El navegador indicó una ubicación (precisión aproximada: ${Math.round(posicion.coords.accuracy)} m). Confirma el marcador O en el mapa; en un computador puede no corresponder a tu posición física exacta.`,
+        );
+      },
+      (errorObtenido) => {
+        if (numeroSolicitud !== solicitudUbicacion.current) return;
+        setUbicando(false);
+        setAvisoUbicacion(
+          errorObtenido.code === 1
+            ? "No concediste permiso de ubicación. Se conserva el origen indicado; puedes elegir el centro de Temuco."
+            : "No se pudo obtener tu ubicación. Se conserva el origen indicado.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  }
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col overflow-hidden px-4 py-6 md:px-6">
@@ -217,19 +308,20 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                       Medio de transporte
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Puedes explorar estas opciones visuales; no modifican el
-                      cálculo.
+                      La ruta se muestra estimada. Elige cómo viajar y pulsa
+                      “Ver recorrido por calles” para trazarla en el mapa con
+                      ese perfil, hasta tres tiendas y regreso al origen.
                     </p>
                   </div>
                   <span className="rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                    Vista previa
+                    Recorrido vial
                   </span>
                 </div>
                 <fieldset>
                   <legend className="sr-only">
                     Elige un medio de transporte
                   </legend>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-2 sm:grid-cols-3">
                     {OPCIONES_TRANSPORTE.map(({ valor, etiqueta, Icono }) => (
                       <label
                         key={valor}
@@ -251,10 +343,100 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                     ))}
                   </div>
                 </fieldset>
-                <p className="border-l-4 border-primary bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-                  La selección es visual por ahora. La ruta y las distancias
-                  todavía no cambian según el medio de transporte.
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    onClick={verRecorridoPorCalles}
+                    disabled={
+                      estado.tipo === "cargando" || recorridoVialVigente
+                    }
+                  >
+                    Ver recorrido por calles
+                  </Button>
+                  {estado.tipo === "resultado" &&
+                    estado.datos.fuente_recorrido === "ors_osm" &&
+                    !recorridoVialVigente && (
+                      <p className="text-xs text-muted-foreground">
+                        El mapa muestra el medio calculado antes; pulsa el botón
+                        para trazar el medio elegido.
+                      </p>
+                    )}
+                </div>
+                <div className="space-y-3 border-t border-border pt-3">
+                  <p className="text-sm">
+                    <strong>Punto de partida:</strong>{" "}
+                    {origen
+                      ? origenManual
+                        ? "Punto elegido en el mapa"
+                        : "Ubicación indicada desde este navegador"
+                      : "Centro de Temuco (por defecto)"}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={usarUbicacion}
+                      disabled={ubicando}
+                    >
+                      {ubicando
+                        ? "Obteniendo ubicación…"
+                        : "Usar mi ubicación actual"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        solicitudUbicacion.current++;
+                        setUbicando(false);
+                        setSeleccionandoOrigen(true);
+                      }}
+                    >
+                      Elegir punto de partida en el mapa
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        solicitudUbicacion.current++;
+                        setUbicando(false);
+                        cambiarOrigen(null);
+                        setOrigenManual(false);
+                        setSeleccionandoOrigen(false);
+                        setPrecisionUbicacion(null);
+                        setAvisoUbicacion("Se usará el centro de Temuco.");
+                      }}
+                    >
+                      Usar centro de Temuco
+                    </Button>
+                  </div>
+                  {seleccionandoOrigen && (
+                    <SelectorOrigen
+                      inicial={origen}
+                      cancelar={() => setSeleccionandoOrigen(false)}
+                      confirmar={(punto) => {
+                        solicitudUbicacion.current++;
+                        setUbicando(false);
+                        cambiarOrigen(punto);
+                        setOrigenManual(true);
+                        setPrecisionUbicacion(null);
+                        setSeleccionandoOrigen(false);
+                        setAvisoUbicacion(
+                          "Punto de partida confirmado en el mapa. Se recalcula la ruta estimada desde ese lugar.",
+                        );
+                      }}
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    La ubicación solo se solicita con tu permiso y no se guarda
+                    en tu perfil. Al pedir el recorrido por calles, el Motor
+                    envía el origen y las sucursales a openrouteservice. Los
+                    mapas cargan teselas desde los servidores de OpenStreetMap,
+                    que reciben la zona visible y la dirección IP de tu
+                    navegador. En móvil se necesita HTTPS; localhost permite la
+                    prueba local.
+                  </p>
+                  {avisoUbicacion && (
+                    <p role="status" className="text-sm">
+                      {avisoUbicacion}
+                    </p>
+                  )}
+                </div>
               </section>
             )}
             <EstadoRecomendacion
@@ -262,6 +444,14 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
               nombres={nombres}
               recalcular={recalcular}
             />
+            {estado.tipo === "resultado" &&
+              estado.datos.fuente_recorrido === "ors_osm" && (
+                <MapaRuta
+                  datos={estado.datos}
+                  origenManual={origenManual}
+                  precisionMetros={origen ? precisionUbicacion : null}
+                />
+              )}
           </div>
         </div>
       </main>

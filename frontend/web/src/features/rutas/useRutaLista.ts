@@ -1,11 +1,15 @@
 // Coordina un cálculo por selección y descarta respuestas de listas o cuentas abandonadas.
+// Sin medio pide la ruta estimada; con medio pide el recorrido por calles y, si
+// ese servicio falla, vuelve a la estimada para no dejar la pantalla sin tiendas.
 import { useEffect, useState } from "react";
 import { listasApi } from "@/features/listas/listas-api";
 import {
+  ErrorSolicitudRutas,
   esListaIDValida,
   productosSinCobertura,
   rutasApi,
   type RespuestaOptimizacion,
+  type MedioTransporte,
 } from "./rutas-api";
 
 /** El estado único evita presentar simultáneamente un resultado anterior y un error nuevo. */
@@ -14,11 +18,37 @@ export type EstadoRuta =
   | { tipo: "lista_invalida" }
   | { tipo: "cargando" }
   | { tipo: "error"; error: unknown }
-  | { tipo: "resultado"; datos: RespuestaOptimizacion };
+  | { tipo: "resultado"; datos: RespuestaOptimizacion; aviso?: string };
+
+// ===== Degradación del recorrido vial =====
+
+const MENSAJE_SIN_RECORRIDO_VIAL =
+  "No hay un recorrido por calles para esta compra y medio de transporte.";
+const ESTADO_HTTP_ERROR_SERVIDOR = 500;
+export const AVISO_RECORRIDO_NO_DISPONIBLE =
+  "No se pudo obtener el recorrido por calles. Se muestra la ruta estimada con las mismas tiendas y precios.";
+
+/**
+ * Indica si el fallo pertenece solo al recorrido vial (proveedor caído, sin
+ * cuota, plazo agotado o sin camino), de modo que la ruta estimada aún sirve.
+ */
+function debeDegradarAEstimada(errorObtenido: unknown): boolean {
+  if (!(errorObtenido instanceof ErrorSolicitudRutas)) return false;
+  return (
+    errorObtenido.estado >= ESTADO_HTTP_ERROR_SERVIDOR ||
+    (errorObtenido.estado === 422 &&
+      errorObtenido.message === MENSAJE_SIN_RECORRIDO_VIAL)
+  );
+}
 
 /** Lee los nombres faltantes como complemento; la recomendación no depende de esa segunda lectura. */
-export function useRutaLista(listaID: string | null) {
-  const [estado, setEstado] = useState<EstadoRuta>(
+export function useRutaLista(
+  listaID: string | null,
+  medio?: MedioTransporte,
+  origen?: { lat: number; lon: number } | null,
+) {
+  const firma = JSON.stringify({ listaID, medio, origen });
+  const [estado, setEstado] = useState<EstadoRuta & { firma?: string }>(
     !listaID
       ? { tipo: "sin_lista" }
       : esListaIDValida(listaID)
@@ -59,24 +89,57 @@ export function useRutaLista(listaID: string | null) {
           // Si no hay nombres confirmados, la vista conserva los identificadores públicos.
         });
     }
-    rutasApi
-      .optimizar({ lista_id: listaID }, controlador.signal)
-      .then((datos) => {
-        if (controlador.signal.aborted) return;
-        setEstado({ tipo: "resultado", datos });
-        if (datos.no_cubiertos.length === 0) return;
-        cargarNombres();
-      })
+    /** Pide la ruta; sin medio, Motor responde la estimación sin proveedor vial. */
+    const pedirRuta = (conMedio: boolean) =>
+      rutasApi.optimizar(
+        {
+          lista_id: listaSeleccionada,
+          ...(conMedio && medio ? { medio_transporte: medio } : {}),
+          ...(origen ? { origen } : {}),
+        },
+        controlador.signal,
+      );
+    /** Publica el resultado y completa nombres solo si hay artículos excluidos. */
+    function publicarResultado(datos: RespuestaOptimizacion, aviso?: string) {
+      if (controlador.signal.aborted) return;
+      setEstado({
+        tipo: "resultado",
+        datos,
+        firma,
+        ...(aviso ? { aviso } : {}),
+      });
+      if (datos.no_cubiertos.length > 0) cargarNombres();
+    }
+    /** Publica el rechazo definitivo; los nombres solo complementan la cobertura. */
+    function publicarError(errorObtenido: unknown) {
+      if (controlador.signal.aborted) return;
+      setEstado({ tipo: "error", error: errorObtenido, firma });
+      if (productosSinCobertura(errorObtenido).length > 0) cargarNombres();
+    }
+    pedirRuta(true)
+      .then((datos) => publicarResultado(datos))
       .catch((errorObtenido: unknown) => {
         if (controlador.signal.aborted) return;
-        setEstado({ tipo: "error", error: errorObtenido });
-        if (productosSinCobertura(errorObtenido).length > 0) cargarNombres();
+        if (!medio || !debeDegradarAEstimada(errorObtenido)) {
+          publicarError(errorObtenido);
+          return;
+        }
+        // Un único reintento sin medio: conserva tiendas, precios y no cubiertos.
+        pedirRuta(false)
+          .then((datos) =>
+            publicarResultado(datos, AVISO_RECORRIDO_NO_DISPONIBLE),
+          )
+          .catch(publicarError);
       });
     return () => controlador.abort();
-  }, [listaID, revision]);
+  }, [listaID, revision, medio, origen, firma]);
 
   return {
-    estado,
+    // No mostrar un resultado del perfil/origen anterior mientras se confirma el efecto.
+    estado:
+      estado.firma && estado.firma !== firma
+        ? ({ tipo: "cargando" } as EstadoRuta)
+        : estado,
     nombres,
     recalcular: () => setRevision((actual) => actual + 1),
   };
