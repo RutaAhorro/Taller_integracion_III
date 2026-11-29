@@ -117,7 +117,7 @@ export function ArticulosLista({
         <>
           <ul className="space-y-3">
             {articulos.map((articulo) => (
-              <li key={`${articulo.id}:${articulo.cantidad}`}>
+              <li key={articulo.id}>
                 <ArticuloGuardado
                   articulo={articulo}
                   ocupado={ocupado}
@@ -327,7 +327,7 @@ function BuscadorArticulos({
 
 // ===== Edición y eliminación =====
 
-/** Mantiene el borrador de cantidad ante errores y muestra referencias antiguas sin inventar productos. */
+/** Muestra la cantidad confirmada por el servidor y envía el reemplazo solo con una cantidad válida. */
 function ArticuloGuardado({
   articulo,
   ocupado,
@@ -336,8 +336,7 @@ function ArticuloGuardado({
 }: {
   articulo: ArticuloDetalle;
 } & Pick<PropiedadesArticulos, "ocupado" | "alActualizar" | "alEliminar">) {
-  const [cantidad, setCantidad] = useState(String(articulo.cantidad));
-  const cantidadNumerica = Number(cantidad);
+  const cantidadNumerica = articulo.cantidad;
   const cantidadValida = esCantidadValida(cantidadNumerica);
   const producto = articulo.producto;
   const precioVigente = producto?.precio;
@@ -346,7 +345,6 @@ function ArticuloGuardado({
   /** Envía el reemplazo de cantidad, no una suma, solo cuando la cantidad objetivo es válida. */
   function aplicarCantidad(nuevaCantidad: number) {
     if (ocupado || !esCantidadValida(nuevaCantidad)) return;
-    setCantidad(String(nuevaCantidad));
     void alActualizar(articulo.id, { cantidad: nuevaCantidad });
   }
 
@@ -422,7 +420,7 @@ function ArticuloGuardado({
           >
             -
           </Button>
-          <span className="min-w-0 text-center font-semibold">{cantidad}</span>
+          <span className="min-w-0 text-center font-semibold">{articulo.cantidad}</span>
           <Button
             type="button"
             variant="outline"

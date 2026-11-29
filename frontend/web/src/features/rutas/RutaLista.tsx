@@ -244,9 +244,11 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
       : "Centro de Temuco (por defecto)";
   /** Muestra el medio usado en la ruta o el estado estimado cuando no hay recorrido vial. */
   const modoResumen =
-    estado.tipo === "resultado" && estado.datos.fuente_recorrido === "ors_osm"
+    estado.tipo === "resultado" &&
+    estado.datos.fuente_recorrido === "ors_osm" &&
+    estado.datos.medio_transporte !== undefined
       ? OPCIONES_TRANSPORTE.find(
-          (opcion) => opcion.valor === medioTransporteSeleccionado,
+          (opcion) => opcion.valor === estado.datos.medio_transporte,
         )?.etiqueta ?? "Medio de transporte"
       : "Estimado";
   return (

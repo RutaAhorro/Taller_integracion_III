@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ContextoAviso.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto sm:w-80 z-[10000] flex flex-col gap-2 pointer-events-none">
+      <div className="fixed top-20 left-4 right-4 sm:top-auto sm:bottom-6 sm:left-6 sm:right-auto sm:w-80 z-[10000] flex flex-col gap-2 pointer-events-none">
         {avisos.map((aviso) => (
           <ElementoAviso key={aviso.id} aviso={aviso} alCerrar={() => eliminarAviso(aviso.id)} />
         ))}

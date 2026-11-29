@@ -133,7 +133,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                                 {totalItems}
                             </span>
                         )}
-                        {totalPrice !== null && (
+                        {totalItems > 0 && totalPrice !== null && (
                             <span className="hidden md:inline text-xs font-bold leading-none">
                                 ${totalPrice.toLocaleString("es-CL")}
                             </span>

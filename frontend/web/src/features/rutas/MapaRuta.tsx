@@ -36,8 +36,7 @@ export function MapaRuta({
             zoomAnimation: false,
             fadeAnimation: false,
             markerZoomAnimation: false,
-          })
-          .setView([datos.origen.lat, datos.origen.lon], 14);
+          });
         // El carrito flotante ocupa la esquina inferior; no debe tapar la atribución.
         mapa.attributionControl.setPosition("topright");
         limpiar = () => {
@@ -79,20 +78,29 @@ export function MapaRuta({
             );
         });
         try {
+          // El origen y las paradas deben tener coordenadas finitas antes de fijar la vista o dibujar.
+          if (
+            !Number.isFinite(datos.origen.lat) ||
+            !Number.isFinite(datos.origen.lon)
+          ) {
+            throw new Error("El origen de la ruta tiene coordenadas no válidas.");
+          }
+          // El círculo de precisión y el tooltip permanente necesitan una vista inicial.
+          mapa.setView([datos.origen.lat, datos.origen.lon], 14);
           // Sin geometría confirmada por Motor solo se dibujan los pines y el origen.
+          let trazado: ReturnType<typeof leaflet.featureGroup> | null = null;
           if (datos.fuente_recorrido === "ors_osm") {
             const lineas = datos.ruta.tramos.flatMap((tramo) => {
               if (!tramo.geometrias?.length) throw new Error("Falta geometría.");
               return tramo.geometrias.map(decodificarPolilinea);
             });
             if (!lineas.length) throw new Error("Sin recorrido.");
-            leaflet
-              .featureGroup(
-                lineas.map((coordenadas) =>
-                  leaflet.polyline(coordenadas, { color: "#1961b1", weight: 5 }),
-                ),
-              )
-              .addTo(mapa);
+            trazado = leaflet.featureGroup(
+              lineas.map((coordenadas) =>
+                leaflet.polyline(coordenadas, { color: "#1961b1", weight: 5 }),
+              ),
+            );
+            trazado.addTo(mapa);
           }
           const marcadorOrigen = leaflet
             .marker([datos.origen.lat, datos.origen.lon], {
@@ -125,14 +133,18 @@ export function MapaRuta({
               })
               .addTo(mapa);
           }
+          /** Solo se grafican las paradas con coordenadas finitas; el origen ya fue validado. */
+          const paradasValidas = datos.ruta.paradas.filter(
+            (parada) => Number.isFinite(parada.lat) && Number.isFinite(parada.lon),
+          );
           /** El origen y las paradas numeradas definen el encuadre del mapa. */
           const puntos: [number, number][] = [
             [datos.origen.lat, datos.origen.lon],
-            ...datos.ruta.paradas.map(
+            ...paradasValidas.map(
               (parada) => [parada.lat, parada.lon] as [number, number],
             ),
           ];
-          for (const parada of datos.ruta.paradas) {
+          for (const parada of paradasValidas) {
             const popup = document.createElement("span");
             popup.textContent = parada.nombre;
             leaflet
@@ -143,13 +155,18 @@ export function MapaRuta({
               .addTo(mapa)
               .bindPopup(popup);
           }
-          /** Incluye el origen aunque ORS haya ajustado el recorrido a la red vial. */
+          /** Incluye el origen, las paradas y el trazado vial para no recortar curvas. */
           const verRecorrido = () =>
-            mapa.fitBounds(puntos, {
-              padding: [45, 45],
-              maxZoom: 17,
-              animate: false,
-            });
+            mapa.fitBounds(
+              trazado
+                ? leaflet.latLngBounds(puntos).extend(trazado.getBounds())
+                : leaflet.latLngBounds(puntos),
+              {
+                padding: [45, 45],
+                maxZoom: 17,
+                animate: false,
+              },
+            );
           accionesMapa.current = {
             centrarOrigen: () => {
               mapa.setView(marcadorOrigen.getLatLng(), 17, { animate: false });
@@ -206,55 +223,58 @@ export function MapaRuta({
             Origen O, paradas numeradas y retorno. Distancias y tiempos estimados
             sobre OpenStreetMap, sin tráfico en vivo.
           </p>
-          <p className="text-xs text-muted-foreground">
-            {datos.origen.por_defecto
-              ? "O representa el centro de Temuco, no tu ubicación actual."
-              : origenManual
-                ? "O es el punto que confirmaste en el mapa. El trazado puede comenzar en una calle cercana por las restricciones de acceso del modo elegido."
-                : "O es el punto indicado por tu navegador. El trazado puede comenzar en una calle cercana por las restricciones de acceso del modo elegido."}
-            {!datos.origen.por_defecto && precisionMetros !== null && (
-              <>
-                {" "}
-                El círculo indica una precisión aproximada de{" "}
-                {Math.round(precisionMetros)} m; no garantiza tu posición exacta.
-              </>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
-              onClick={() => accionesMapa.current?.centrarOrigen()}
-            >
-              Centrar en origen
-            </button>
-            <button
-              type="button"
-              className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
-              onClick={() => accionesMapa.current?.verRecorrido()}
-            >
-              Ver recorrido completo
-            </button>
-          </div>
         </>
       ) : (
         <>
           <h2 className="font-display text-xl font-bold">Mapa de paradas</h2>
           <p className="text-xs text-muted-foreground">
-            Origen y paradas ordenadas; sin trazado vial disponible para esta
-            compra.
+            Mostrando origen y paradas numeradas. Pulsa «Ver recorrido por calles» para
+            trazar el camino vial.
           </p>
-          {onPedirRecorridoVial && (
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {datos.origen.por_defecto
+          ? "O representa el centro de Temuco, no tu ubicación actual."
+          : origenManual
+            ? "O es el punto que confirmaste en el mapa. El trazado puede comenzar en una calle cercana por las restricciones de acceso del modo elegido."
+            : "O es el punto indicado por tu navegador. El trazado puede comenzar en una calle cercana por las restricciones de acceso del modo elegido."}
+        {!datos.origen.por_defecto && precisionMetros !== null && (
+          <>
+            {" "}
+            El círculo indica una precisión aproximada de{" "}
+            {Math.round(precisionMetros)} m; no garantiza tu posición exacta.
+          </>
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+          onClick={() => accionesMapa.current?.centrarOrigen()}
+        >
+          Centrar en origen
+        </button>
+        {recorridoVial ? (
+          <button
+            type="button"
+            className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+            onClick={() => accionesMapa.current?.verRecorrido()}
+          >
+            Ver recorrido completo
+          </button>
+        ) : (
+          onPedirRecorridoVial && (
             <button
               type="button"
               className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
               onClick={onPedirRecorridoVial}
             >
-              Ver recorrido por calles
+              Ver recorrido completo
             </button>
-          )}
-        </>
-      )}
+          )
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-sm">
           {error}

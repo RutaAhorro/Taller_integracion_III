@@ -130,11 +130,12 @@ export function useGuardarCarrito(
           );
         if (!controlador.signal.aborted) {
           setListas(recibidas);
-          const primeraActiva = recibidas.find(
+          // Sólo auto-selecciona cuando hay un destino único; con varias activas el usuario elige.
+          const activas = recibidas.filter(
             (lista) => lista.estado === "activa",
           );
-          if (primeraActiva)
-            setDestino((actual) => actual || primeraActiva.id);
+          if (activas.length === 1)
+            setDestino((actual) => actual || activas[0].id);
         }
       })
       .catch((errorObtenido: unknown) => {
@@ -210,7 +211,16 @@ export function useGuardarCarrito(
 
   /** Guarda el borrador en una lista de compra rápida y confirma el envío preparado. */
   async function calcularRutaDirecta(): Promise<string | null> {
-    if (enCurso.current || !usuarioID) return null;
+    // Evita crear una lista huérfana vacía ante envío pendiente, conflicto o carrito sin productos.
+    if (
+      enCurso.current ||
+      !usuarioID ||
+      pendiente ||
+      !persistencia.estado.listo ||
+      !!persistencia.estado.conflicto ||
+      persistencia.estado.items.length === 0
+    )
+      return null;
     enCurso.current = true;
     setOcupado(true);
     setCalculandoRuta(true);
@@ -228,7 +238,8 @@ export function useGuardarCarrito(
       if (!vigente.current) return null;
       if (!recibo.aplicado) throw errorDelRecibo(recibo);
       setResultado({ id: recibo.lista_id });
-      return listaRapida.id;
+      // El recibo confirma la lista efectivamente creada; nunca se navega con la tentativa local.
+      return recibo.lista_id;
     } catch (errorObtenido) {
       if (!vigente.current) return null;
       setError(normalizarError(errorObtenido));

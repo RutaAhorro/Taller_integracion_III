@@ -10,15 +10,16 @@ import { ErrorSolicitudListas } from "@/features/listas/listas-api";
 // ===== Mensajes de recuperación =====
 
 /** Recorta nombres largos para que el selector no deforme el panel. */
-function truncarNombreLista(nombre: string, longitudMaxima = 40): string {
+export function truncarNombreLista(nombre: string, longitudMaxima = 40): string {
   const recortado = nombre.slice(0, longitudMaxima);
-  return recortado.length >= longitudMaxima
+  // Sólo recorta cuando excede el límite; un nombre exacto de 40 no lleva puntuación.
+  return nombre.length > longitudMaxima
     ? `${recortado.trimEnd()}…`
     : recortado;
 }
 
 /** Mantiene las causas de negocio por producto y distingue sesión vencida de red caída. */
-function ErrorGuardado({ error }: { error: Error | null }) {
+export function ErrorGuardado({ error }: { error: Error | null }) {
   const { items } = useCart();
   if (!error) return null;
   return (

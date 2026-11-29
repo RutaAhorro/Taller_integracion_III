@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/autenticacion/useAuth";
 import { useCart } from "@/features/catalogo/CartContext";
 import { formatPrice, tienePrecioVigente } from "@/features/catalogo/formatters";
-import { GuardarCarrito } from "./GuardarCarrito";
+import { ErrorGuardado, GuardarCarrito } from "./GuardarCarrito";
 import { SincronizacionCarrito } from "./SincronizacionCarrito";
 import { MAXIMO_ENVASES_ARTICULO } from "@/features/listas/listas-api";
 import { ROUTES } from "@/app/routes";
@@ -204,11 +204,7 @@ export function CartSidebar() {
 
         {items.length > 0 && !guardado.abierto && (
           <div className="border-t border-border bg-secondary/30 p-5">
-            {guardado.error ? (
-              <p role="alert" className="mb-3 text-sm text-destructive">
-                {guardado.error.message}
-              </p>
-            ) : null}
+            <ErrorGuardado error={guardado.error} />
             <div className="mb-4 flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">
                 Referencia del catálogo
@@ -224,7 +220,7 @@ export function CartSidebar() {
             </p>
             <Button
               onClick={() => void manejarCalcularRuta()}
-              disabled={guardado.calculandoRuta}
+              disabled={guardado.calculandoRuta || guardado.bloqueado}
               className="w-full text-base h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <MapPin className="h-5 w-5" />
@@ -235,7 +231,8 @@ export function CartSidebar() {
             <Button
               variant="outline"
               onClick={guardado.abrir}
-              className="w-full text-base h-12 rounded-xl"
+              disabled={guardado.ocupado}
+              className="mt-2 w-full text-base h-12 rounded-xl"
             >
               {guardado.pendiente
                 ? "Resolver guardado pendiente"

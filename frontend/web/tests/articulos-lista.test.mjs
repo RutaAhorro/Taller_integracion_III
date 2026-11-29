@@ -384,6 +384,7 @@ test("la vista muestra productos, precios ausentes y advertencias sin inventar d
     assert.match(contenido, /aria-label="Reducir cantidad"/);
     assert.match(contenido, /aria-label="Incrementar cantidad"/);
     assert.match(contenido, /Quitar de la lista/);
+    assert.match(contenido, /2 envases/);
     assert.doesNotMatch(contenido, /producto_normalizado_id|\$0/);
   }
 });

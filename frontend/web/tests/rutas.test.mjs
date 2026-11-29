@@ -491,6 +491,8 @@ test("sin base comparativa no presenta ahorro cero y conserva referencias sin no
   assert.match(html, /Puede diferir del total de tu lista/);
   assert.doesNotMatch(html, /siempre|más barat/i);
   assert.ok(html.includes(`Producto ${datos.no_cubiertos[0].producto_id}`));
+  // La ruta parcial sin base comparativa no afirma que la compra cubra toda la lista.
+  assert.doesNotMatch(html, /cubrir toda la lista/i);
 });
 
 test("Maps usa coordenadas, admite cero y omite ubicaciones inválidas", () => {

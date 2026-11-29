@@ -396,7 +396,11 @@ export function ResultadoRuta({
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {base !== null && ahorro !== null
               ? `Comparado con ${base.cadena || base.nombre}: ${formatPrice(base.total)} para los mismos artículos cubiertos.`
-              : "Los artículos se reparten entre las paradas para cubrir toda la lista al menor precio."}
+              : datos.no_cubiertos.length > 0
+                ? "Los artículos incluidos se organizaron sin una tienda única comparable; los excluidos aparecen más abajo."
+                : ruta.paradas.length === 1
+                  ? "Los artículos incluidos quedan en una sola tienda; no hay otra tienda comparable para medir ahorro."
+                  : "Ninguna tienda cercana tiene todos los productos; se reparten entre las paradas para cubrir la lista."}
           </p>
         </div>
         <div className="flex flex-col rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -489,7 +493,7 @@ export function ResultadoRuta({
         </p>
       )}
 
-      <details className="rounded-xl border border-border bg-secondary/40">
+      <details className="group rounded-xl border border-border bg-secondary/40">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           Detalles del cálculo
           <ChevronDown
@@ -497,7 +501,7 @@ export function ResultadoRuta({
             aria-hidden="true"
           />
         </summary>
-        <div className="mt-3 space-y-3 border-t border-border/70 pt-2 text-xs leading-relaxed text-muted-foreground">
+        <div className="mt-3 space-y-3 border-t border-border/70 px-4 pb-3 pt-2 text-xs leading-relaxed text-muted-foreground">
           <p className="flex items-start gap-2">
             <Info
               className="mt-0.5 size-4 shrink-0 text-primary"

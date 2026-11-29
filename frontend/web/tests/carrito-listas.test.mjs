@@ -571,7 +571,10 @@ const vistaCarrito = await cargar("../src/features/catalogo/CartSidebar.tsx", {
   "@/features/catalogo/CartContext": urlCarritoSidebar,
   "@/features/catalogo/formatters": utilidadesFormato.url,
   "@/features/autenticacion/useAuth": urlEstado,
-  "./GuardarCarrito": modulo('export const GuardarCarrito = () => null;'),
+  "./GuardarCarrito": modulo(`
+    export const ErrorGuardado = () => null;
+    export const GuardarCarrito = () => null;
+  `),
   "./SincronizacionCarrito": modulo(
     'export const SincronizacionCarrito = () => null;',
   ),
@@ -640,4 +643,112 @@ test("el carrito ofrece calcular la ruta directa y guardar en una lista", () => 
   );
   assert.match(contenido, /Calcular ruta/);
   assert.match(contenido, /Guardar en una lista/);
+});
+
+// ===== Comportamiento de calcularRutaDirecta con el coordinador real =====
+
+const moduloGuardarCarrito = await cargar("../src/features/catalogo/useGuardarCarrito.ts", {
+  react: import.meta.resolve("react"),
+  "@/features/listas/listas-api": listas.url,
+  "./carrito-api": api.url,
+});
+
+/** Renderiza el hook real dentro de un componente y conserva su retorno para invocar acciones. */
+function renderizarGuardado(persistencia) {
+  const capturas = { guardado: null };
+  function Componente() {
+    capturas.guardado = moduloGuardarCarrito.modulo.useGuardarCarrito(
+      "cuenta",
+      persistencia,
+    );
+    return null;
+  }
+  renderToStaticMarkup(createElement(Componente));
+  return capturas.guardado;
+}
+
+test("calcularRutaDirecta crea la lista rápida, confirma y retorna el recibo de la lista", async () => {
+  const original = globalThis.fetch;
+  const llamadas = [];
+  globalThis.fetch = async (url, opciones) => {
+    llamadas.push({ url, opciones });
+    return new Response(
+      JSON.stringify({
+        id: ID_LISTA,
+        nombre: "Compra rápida",
+        estado: "activa",
+        total_articulos: 1,
+        creada_el: "",
+        actualizada_el: "",
+      }),
+      { status: 201 },
+    );
+  };
+  const persistenciaPrueba = {
+    estado: {
+      intento: null,
+      listo: true,
+      conflicto: null,
+      items: [{ product: producto, quantity: 2 }],
+    },
+    almacen: {
+      confirmar: async () => ({ lista_id: ID_LISTA, aplicado: true }),
+    },
+  };
+  try {
+    const guardado = renderizarGuardado(persistenciaPrueba);
+    const listaId = await guardado.calcularRutaDirecta();
+    assert.equal(listaId, ID_LISTA);
+    assert.equal(llamadas.length, 1);
+    assert.equal(llamadas[0].url, "/api/v1/listas");
+    assert.equal(llamadas[0].opciones.method, "POST");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("calcularRutaDirecta no crea listas huérfanas ante envío pendiente o conflicto", async () => {
+  const original = globalThis.fetch;
+  let escrituras = 0;
+  globalThis.fetch = async () => {
+    escrituras += 1;
+    return new Response(JSON.stringify({}), { status: 201 });
+  };
+  const casosBloqueados = [
+    {
+      nombre: "envío pendiente",
+      estado: {
+        intento: { clave: "envio-pendiente", lista_id: ID_LISTA, version: 3 },
+        listo: true,
+        conflicto: null,
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "conflicto de sincronización",
+      estado: {
+        intento: null,
+        listo: true,
+        conflicto: { version: 5 },
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+  ];
+  try {
+    for (const caso of casosBloqueados) {
+      escrituras = 0;
+      const persistenciaPrueba = {
+        estado: caso.estado,
+        almacen: {
+          confirmar: async () => ({ lista_id: ID_LISTA, aplicado: true }),
+        },
+      };
+      const guardado = renderizarGuardado(persistenciaPrueba);
+      const listaId = await guardado.calcularRutaDirecta();
+      assert.equal(listaId, null);
+      assert.equal(escrituras, 0);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
 });
