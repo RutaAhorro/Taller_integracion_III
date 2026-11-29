@@ -13,7 +13,10 @@ Valores por defecto de `backend/gateway/internal/config/config.go` (`cargarPrefi
 | `/api/v1/listas`, `/api/v1/rutas` | Motor de rutas y listas |
 | `/api/v1/chat` | IA conversacional |
 | `/api/v1/scraper`, `/swagger` | Control de scraping |
+| `/`, `/health`, `/api/v1/health` (también con `/` final) | Control de scraping |
 | `/_gateway/live`, `/_gateway/ready`, `/_gateway/dependencies` | El propio Gateway |
+
+Estas rutas de salud (`/`, `/health` y `/api/v1/health`, también con `/` final) no son prefijos configurables; están fijas en `rutasSaludScraping` (`backend/gateway/internal/api/pasarela.go`).
 
 ## Ejemplo 1 — Login con Google
 
@@ -45,11 +48,11 @@ sequenceDiagram
 ```
 
 1. El frontend usa el botón de Google (`@react-oauth/google`) y obtiene un `id_token`.
-2. Envía `POST /api/v1/auth/google` con `{ "id_token": … }` (`frontend/web/src/features/autenticacion/AuthContext.tsx:90`).
+2. Envía `POST /api/v1/auth/google` con `{ "id_token": … }` (`frontend/web/src/features/autenticacion/AuthContext.tsx`, llamada `autenticar('/auth/google', …)`).
 3. Identidad aplica un límite de intentos por IP en Redis.
-4. Identidad valida el token con la librería oficial `idtoken`: firma, audiencia (el client id) y emisor `accounts.google.com`. Exige además `email_verified` (`backend/identidad/internal/services/auth.go:262`).
+4. Identidad valida el token con la librería oficial `idtoken`: firma, audiencia (el client id) y emisor `accounts.google.com`. Exige además `email_verified` (`backend/identidad/internal/services/auth.go`, `LoginGoogle`).
 5. Si el correo no existe, crea la cuenta. Una creación concurrente se resuelve como login.
-6. Responde con la cookie `jwt` (`backend/identidad/internal/api/auth.go:84`).
+6. Responde con la cookie `jwt` (`backend/identidad/internal/api/auth.go`, `emitirSesion`).
 7. Cada servicio valida la cookie por su cuenta (HS256, `exp` obligatorio). El Gateway no la mira.
 8. El login local (`/register` y `/login`) está desactivado salvo `AUTH_LOCAL_HABILITADO=true`.
 

@@ -28,7 +28,7 @@ flowchart TD
         GUARD --> RUTA["Calcular ruta"]
         RUTA --> ORI["Origen: centro de Temuco, ubicación del navegador o punto marcado en el mapa"]
         ORI --> RES["Resultado: paradas, qué comprar en cada tienda, total y ahorro"]
-        RES --> MAPA["Ver recorrido por calles: vehículo, bicicleta o a pie (ORS)"]
+        RES --> MAPA["Ver recorrido por calles (ORS): Vehículo preseleccionado (rendimiento y precio del litro editables),<br/>bicicleta o a pie — ahorro neto desglosado en productos y combustible"]
         CHAT["Chat IA: producto o receta"] --> TARJ["Tarjetas de productos reales del catálogo"]
         TARJ --> CARR
         PERF["Perfil: datos de la cuenta Google y cerrar sesión"]
