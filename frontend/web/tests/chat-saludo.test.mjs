@@ -84,7 +84,7 @@ test('esSaludoSimple retorna false para consultas reales', async () => {
 
 test('esSaludoSimple es insensible a mayúsculas y acentos', async () => {
   assert.strictEqual(esSaludoSimple('HOLA'), true, 'HOLA debe ser saludo simple');
-  assert.strictEqual(esSaludoSimple('buenas DÍAS'), true, 'buenas Días debe ser saludo simple');
+  assert.strictEqual(esSaludoSimple('buenos DÍAS'), true, 'buenos DÍAS debe ser saludo simple');
   assert.strictEqual(esSaludoSimple('Hey'), true, 'Hey debe ser saludo simple');
 });
 
