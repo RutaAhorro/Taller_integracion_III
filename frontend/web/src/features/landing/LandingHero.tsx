@@ -10,7 +10,7 @@ export function LandingHero() {
       <div className="max-w-[1300px] mx-auto px-4 md:px-6 grid grid-cols-1 md:grid-cols-[1.1fr_1fr] gap-[3rem] md:gap-[4rem] items-center relative z-10">
         <div>
           <h1 className="font-display italic text-[2.25rem] md:text-[clamp(2.25rem,4.5vw,3.5rem)] font-bold text-foreground leading-[1.1] md:leading-[1.08] mb-4 md:mb-6 tracking-[-0.01em]">
-            Compra para tu hogar <em className="italic text-brand-dark bg-gradient-to-b from-transparent from-60% to-[var(--landing-amber)] to-60% px-[0.15em] rounded-sm [box-decoration-break:clone]">sin pagar de más</em> por el traslado.
+            Compra para tu hogar <em className="italic text-brand-dark bg-gradient-to-b from-transparent from-60% to-[var(--landing-amber)] dark:to-[var(--landing-amber)]/30 to-60% px-[0.15em] rounded-sm [box-decoration-break:clone]">sin pagar de más</em> por el traslado.
           </h1>
           <p className="text-[1.0625rem] leading-[1.65] text-muted-foreground max-w-[34rem] mb-8">
             Compara precios reales en supermercados de Temuco, arma tu carrito y obtén la ruta más conveniente.
@@ -58,7 +58,7 @@ export function LandingHero() {
                 </div>
               </div>
             ))}
-            <div className="mt-4 p-[1rem_1.125rem] rounded-[calc(var(--radius)-2px)] bg-gradient-to-br from-brand-dark to-brand text-primary-foreground border-2 border-brand-dark shadow-[4px_4px_0_var(--color-brand-dark)] flex items-center justify-between">
+            <div className="mt-4 p-[1rem_1.125rem] rounded-[calc(var(--radius)-2px)] bg-gradient-to-br from-brand-dark to-brand text-primary-foreground dark:from-[#1E2B1C] dark:to-[#2C3F28] dark:text-[#EEF1EC] dark:border-border dark:shadow-[4px_4px_0_var(--color-border)] border-2 border-brand-dark flex items-center justify-between">
               <div>
                 <div className="text-[0.6875rem] tracking-[0.08em] uppercase opacity-85 font-bold">Costo total estimado</div>
                 <div className="text-[11px] opacity-75 mt-0.5">Productos + desplazamiento</div>

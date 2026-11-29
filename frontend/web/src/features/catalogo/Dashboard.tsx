@@ -376,7 +376,7 @@ export default function Page() {
     <div className="relative flex flex-1 w-full h-full bg-background overflow-hidden">
       {/* Fondo de imagen geométrica vibrante */}
       <div
-        className="absolute inset-0 z-0 opacity-[0.60] bg-[url('/images/dashboard-seamless.jpg')] bg-cover bg-center bg-no-repeat pointer-events-none"
+        className="absolute inset-0 z-0 opacity-[0.60] bg-[url('/images/dashboard-seamless.jpg')] bg-cover bg-center bg-no-repeat pointer-events-none dark:bg-[url('/images/dashboard-seamless-dark.jpg')] dark:opacity-35"
         aria-hidden="true"
       />
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6 overflow-hidden px-4 py-6 md:px-6">

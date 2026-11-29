@@ -160,6 +160,9 @@ const vistaTopNav = await cargarComponente("../src/layouts/TopNav.tsx", {
     'export const useAuth = () => ({ user: { id: "cuenta" }, isGuest: false, logout: async () => {}, isLoggingOut: false });',
   ),
   "@/features/catalogo/CartContext": urlCarrito,
+  "@/lib/useTheme": crearModulo(
+    'export const useTheme = () => ({ tema: "light", esOscuro: false, alternarTema: () => {}, establecerTema: () => {} });',
+  ),
   "@/app/routes": crearModulo(
     'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route", CHAT: "/chat", ADMIN: "/admin" };',
   ),

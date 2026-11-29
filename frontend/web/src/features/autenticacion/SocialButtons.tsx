@@ -13,7 +13,7 @@ export function SocialButtons() {
         </div>
       )}
       <div className="flex justify-center w-full">
-        <div className="inline-flex rounded-xl bg-white p-1.5 shadow-[4px_4px_0px_var(--color-border)]">
+        <div className="inline-flex rounded-xl bg-card border border-border p-1.5 shadow-[4px_4px_0px_var(--color-border)]">
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={handleGoogleError}

@@ -23,7 +23,7 @@ export function LandingHowItWorks() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[1.75rem]">
           {datosPortada.steps.map((paso, indice) => {
-            const claseFondoNumero = indice === 0 ? 'bg-[var(--landing-olive-soft)] border-[var(--landing-olive)] text-[#5E7250]' : indice === 1 ? 'bg-[var(--landing-amber-soft)] border-[var(--landing-amber)]' : 'bg-[var(--landing-malva-soft)] border-[var(--landing-malva)]';
+            const claseFondoNumero = indice === 0 ? 'bg-[var(--landing-olive-soft)] border-[var(--landing-olive)] text-[var(--brand-dark)]' : indice === 1 ? 'bg-[var(--landing-amber-soft)] border-[var(--landing-amber)]' : 'bg-[var(--landing-malva-soft)] border-[var(--landing-malva)]';
             return (
             <div key={paso.title} className="bg-card border-2 border-border rounded-[var(--radius)] p-[2rem_1.75rem] shadow-[6px_6px_0_var(--color-border)] transition-all duration-[0.25s] ease-in hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[10px_10px_0_var(--color-border)]">
               <div className="flex items-center gap-3 mb-[1.25rem]">
