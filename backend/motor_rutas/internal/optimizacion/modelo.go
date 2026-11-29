@@ -149,21 +149,24 @@ type Tramo struct {
 
 // Ruta es la alternativa elegida: paradas en orden, tramos y costos.
 type Ruta struct {
-	Paradas          []Parada `json:"paradas"`
-	Tramos           []Tramo  `json:"tramos"`
-	DistanciaKm      float64  `json:"distancia_km"`    // dos decimales
-	CostoProductos   int      `json:"costo_productos"` // CLP
-	CostoTraslado    int      `json:"costo_traslado"`  // CLP, redondeado al final
-	Total            int      `json:"total"`           // CLP, redondeado al final
-	DuracionSegundos float64  `json:"duracion_segundos,omitempty"`
+	Paradas           []Parada `json:"paradas"`
+	Tramos            []Tramo  `json:"tramos"`
+	DistanciaKm       float64  `json:"distancia_km"`        // dos decimales
+	CostoProductos    int      `json:"costo_productos"`     // CLP
+	CostoTraslado     int      `json:"costo_traslado"`      // CLP, redondeado al final
+	DistanciaCosteoKm float64  `json:"distancia_costeo_km"` // Matrix o estimación usada para comparar costos
+	Total             int      `json:"total"`               // CLP, redondeado al final
+	DuracionSegundos  float64  `json:"duracion_segundos,omitempty"`
 }
 
 // BaseUnaTienda es la mejor alternativa de una sola tienda, usada para el ahorro.
 type BaseUnaTienda struct {
-	SucursalID int    `json:"sucursal_id"`
-	Nombre     string `json:"nombre"`
-	Cadena     string `json:"cadena,omitempty"`
-	Total      int    `json:"total"`
+	SucursalID     int    `json:"sucursal_id"`
+	Nombre         string `json:"nombre"`
+	Cadena         string `json:"cadena,omitempty"`
+	CostoProductos int    `json:"costo_productos"`
+	CostoTraslado  int    `json:"costo_traslado"`
+	Total          int    `json:"total"`
 }
 
 // NoCubierto es un artículo que salió del cálculo y se informa al usuario.

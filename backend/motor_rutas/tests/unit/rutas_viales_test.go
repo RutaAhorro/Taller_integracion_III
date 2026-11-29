@@ -98,8 +98,10 @@ func comprobarEndpointVial(prueba *testing.T, proveedor vial.Proveedor, modo str
 			Fuente string `json:"fuente_recorrido"`
 			Modo   string `json:"medio_transporte"`
 			Ruta   struct {
-				Total  int `json:"total"`
-				Tramos []struct {
+				Total          int `json:"total"`
+				CostoProductos int `json:"costo_productos"`
+				CostoTraslado  int `json:"costo_traslado"`
+				Tramos         []struct {
 					Geometrias []string `json:"geometrias"`
 				} `json:"tramos"`
 			} `json:"ruta"`
@@ -114,11 +116,109 @@ func comprobarEndpointVial(prueba *testing.T, proveedor vial.Proveedor, modo str
 			prueba.Fatal("JSON inválido")
 		}
 		if datos.Fuente != "ors_osm" || datos.Modo != modo || datos.Origen.PorDefecto || datos.Parametros.MaxParadas != 3 ||
-			len(datos.Ruta.Tramos[0].Geometrias) == 0 || datos.Ruta.Total != 1100 {
+			len(datos.Ruta.Tramos[0].Geometrias) == 0 ||
+			(datos.Ruta.CostoProductos != 1100 && (modo != "vehiculo" || datos.Ruta.CostoProductos != 1200)) ||
+			datos.Ruta.Total != datos.Ruta.CostoProductos+datos.Ruta.CostoTraslado ||
+			(modo == "vehiculo" && datos.Ruta.CostoTraslado <= 0) ||
+			(modo != "vehiculo" && datos.Ruta.CostoTraslado != 0) {
 			prueba.Fatalf("respuesta vial incorrecta: %s", respuesta.Body)
 		}
 	}
 	return respuesta.Code
+}
+
+// vialCostosFalso diferencia una tienda económica lejana de otra más cercana.
+type vialCostosFalso struct{ vialFalso }
+
+// rutaCostosPrueba lee solo el desglose público, sin deserializar los extremos polimórficos de tramos.
+type rutaCostosPrueba struct {
+	Paradas []struct {
+		SucursalID int `json:"sucursal_id"`
+	} `json:"paradas"`
+	CostoProductos int `json:"costo_productos"`
+	CostoTraslado  int `json:"costo_traslado"`
+	Total          int `json:"total"`
+}
+
+// Matriz fija kilómetros dirigidos conocidos para probar que el combustible cambia la elección.
+func (falso vialCostosFalso) Matriz(contexto context.Context, modo string, origen optimizacion.Coordenada, sucursales []optimizacion.Sucursal) (map[[2]int]optimizacion.TrayectoVial, error) {
+	matriz, errorObtenido := falso.vialFalso.Matriz(contexto, modo, origen, sucursales)
+	for extremos, tramo := range matriz {
+		if extremos[0] == 5 || extremos[1] == 5 {
+			tramo.DistanciaKm = 10
+			matriz[extremos] = tramo
+		}
+	}
+	return matriz, errorObtenido
+}
+
+// TestCombustibleIntervieneEnEleccion verifica HTTP, costeo y desglose comparable con datos aislados.
+func TestCombustibleIntervieneEnEleccion(prueba *testing.T) {
+	for _, caso := range []struct {
+		modo     string
+		sucursal int
+		traslado int
+	}{
+		{"vehiculo", 6, 200}, {"pie", 5, 0}, {"bicicleta", 5, 0},
+	} {
+		clienteHTTP := nuevoClienteRutas(prueba, preciosVialesPrueba(), httpapi.OpcionesOptimizacion{MaxParadas: 1}, vialCostosFalso{})
+		listaID := crearListaConArticulos(prueba, clienteHTTP.repo, usuarioA, []listas.ArticuloLote{{ProductoID: productoLeche, Cantidad: 1}})
+		combustible := ""
+		if caso.modo == "vehiculo" {
+			combustible = `,"combustible":{"rendimiento_km_l":10,"precio_litro":1000}`
+		}
+		respuesta := clienteHTTP.pedir(http.MethodPost, rutaOptimizar, `{"lista_id":"`+listaID+`","medio_transporte":"`+caso.modo+`"`+combustible+`}`, nil)
+		var datos struct {
+			Ruta          rutaCostosPrueba            `json:"ruta"`
+			BaseUnaTienda *optimizacion.BaseUnaTienda `json:"base_una_tienda"`
+		}
+		if respuesta.Code != 200 || json.Unmarshal(respuesta.Body.Bytes(), &datos) != nil {
+			prueba.Fatalf("%s", respuesta.Body)
+		}
+		if datos.Ruta.Paradas[0].SucursalID != caso.sucursal || datos.Ruta.CostoTraslado != caso.traslado ||
+			datos.Ruta.Total != datos.Ruta.CostoProductos+caso.traslado ||
+			datos.BaseUnaTienda == nil || datos.BaseUnaTienda.CostoTraslado != caso.traslado ||
+			datos.BaseUnaTienda.Total != datos.BaseUnaTienda.CostoProductos+caso.traslado {
+			prueba.Fatalf("%s: %+v, base %+v", caso.modo, datos.Ruta, datos.BaseUnaTienda)
+		}
+	}
+}
+
+// TestCombustibleValidacionYEstimacion evita costos inválidos y no necesita ORS para una estimación.
+func TestCombustibleValidacionYEstimacion(prueba *testing.T) {
+	clienteHTTP := nuevoClienteRutas(prueba, preciosVialesPrueba(), httpapi.OpcionesOptimizacion{})
+	listaID := crearListaConArticulos(prueba, clienteHTTP.repo, usuarioA, []listas.ArticuloLote{{ProductoID: productoLeche, Cantidad: 1}})
+	for _, cuerpo := range []string{
+		`"medio_transporte":"vehiculo","combustible":{"rendimiento_km_l":0,"precio_litro":1000}`,
+		`"medio_transporte":"vehiculo","combustible":{"rendimiento_km_l":101,"precio_litro":1000}`,
+		`"medio_transporte":"vehiculo","combustible":{"rendimiento_km_l":10,"precio_litro":-1}`,
+		`"medio_transporte":"vehiculo","combustible":{"rendimiento_km_l":10,"precio_litro":10001}`,
+		`"medio_transporte":"pie","combustible":{"rendimiento_km_l":10,"precio_litro":1000}`,
+		`"recorrido_estimado":true`,
+	} {
+		respuesta := clienteHTTP.pedir(http.MethodPost, rutaOptimizar, `{"lista_id":"`+listaID+`",`+cuerpo+`}`, nil)
+		if respuesta.Code != 400 {
+			prueba.Fatalf("se esperaba 400: %s", respuesta.Body)
+		}
+		if cuerpo == `"recorrido_estimado":true` {
+			var errorPublico struct {
+				Detalle string `json:"detalle"`
+			}
+			if json.Unmarshal(respuesta.Body.Bytes(), &errorPublico) != nil ||
+				errorPublico.Detalle != "recorrido_estimado: requiere medio_transporte (vehiculo, bicicleta o pie)" {
+				prueba.Fatalf("el error debe explicar el medio ausente: %s", respuesta.Body)
+			}
+		}
+	}
+	respuesta := clienteHTTP.pedir(http.MethodPost, rutaOptimizar, `{"lista_id":"`+listaID+`","medio_transporte":"vehiculo","recorrido_estimado":true,"combustible":{"rendimiento_km_l":10,"precio_litro":1000}}`, nil)
+	var datos struct {
+		Fuente string           `json:"fuente_recorrido"`
+		Ruta   rutaCostosPrueba `json:"ruta"`
+	}
+	if respuesta.Code != 200 || json.Unmarshal(respuesta.Body.Bytes(), &datos) != nil ||
+		datos.Fuente != "haversine" || datos.Ruta.CostoTraslado <= 0 || datos.Ruta.Total != datos.Ruta.CostoProductos+datos.Ruta.CostoTraslado {
+		prueba.Fatalf("estimación sin ORS incorrecta: %s", respuesta.Body)
+	}
 }
 
 // TestEndpointVial valida contrato nuevo, rechazo de perfiles y fallos sin respaldo.

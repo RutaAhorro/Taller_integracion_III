@@ -4,6 +4,9 @@ import type { RespuestaOptimizacion } from "./rutas-api";
 import { decodificarPolilinea } from "./geometria-ruta";
 import "leaflet/dist/leaflet.css";
 
+const SEPARACION_FLECHAS_METROS = 180;
+const MAXIMO_FLECHAS = 200;
+
 /** Renderiza calles, origen y paradas; limpia la instancia al cambiar el resultado. */
 export function MapaRuta({
   datos,
@@ -30,13 +33,12 @@ export function MapaRuta({
       .then((leaflet) => {
         if (cancelado || !contenedor.current) return;
         // El círculo de precisión y el tooltip permanente necesitan una vista inicial.
-        const mapa = leaflet
-          .map(contenedor.current, {
-            scrollWheelZoom: false,
-            zoomAnimation: false,
-            fadeAnimation: false,
-            markerZoomAnimation: false,
-          });
+        const mapa = leaflet.map(contenedor.current, {
+          scrollWheelZoom: false,
+          zoomAnimation: false,
+          fadeAnimation: false,
+          markerZoomAnimation: false,
+        });
         // El carrito flotante ocupa la esquina inferior; no debe tapar la atribución.
         mapa.attributionControl.setPosition("topright");
         limpiar = () => {
@@ -83,7 +85,9 @@ export function MapaRuta({
             !Number.isFinite(datos.origen.lat) ||
             !Number.isFinite(datos.origen.lon)
           ) {
-            throw new Error("El origen de la ruta tiene coordenadas no válidas.");
+            throw new Error(
+              "El origen de la ruta tiene coordenadas no válidas.",
+            );
           }
           // El círculo de precisión y el tooltip permanente necesitan una vista inicial.
           mapa.setView([datos.origen.lat, datos.origen.lon], 14);
@@ -91,7 +95,8 @@ export function MapaRuta({
           let trazado: ReturnType<typeof leaflet.featureGroup> | null = null;
           if (datos.fuente_recorrido === "ors_osm") {
             const lineas = datos.ruta.tramos.flatMap((tramo) => {
-              if (!tramo.geometrias?.length) throw new Error("Falta geometría.");
+              if (!tramo.geometrias?.length)
+                throw new Error("Falta geometría.");
               return tramo.geometrias.map(decodificarPolilinea);
             });
             if (!lineas.length) throw new Error("Sin recorrido.");
@@ -101,6 +106,68 @@ export function MapaRuta({
               ),
             );
             trazado.addTo(mapa);
+            // Flechas espaciadas sobre la geometría real, no sobre líneas entre paradas.
+            let metrosHastaFlecha = SEPARACION_FLECHAS_METROS / 2;
+            let flechas = 0;
+            for (const linea of lineas) {
+              for (
+                let indice = 1;
+                indice < linea.length && flechas < MAXIMO_FLECHAS;
+                indice++
+              ) {
+                const inicio = leaflet.latLng(linea[indice - 1]);
+                const fin = leaflet.latLng(linea[indice]);
+                const longitud = inicio.distanceTo(fin);
+                if (longitud === 0) continue;
+                const proyectadoInicio = mapa.project(inicio, 16);
+                const proyectadoFin = mapa.project(fin, 16);
+                const angulo =
+                  (Math.atan2(
+                    proyectadoFin.y - proyectadoInicio.y,
+                    proyectadoFin.x - proyectadoInicio.x,
+                  ) *
+                    180) /
+                  Math.PI;
+                while (
+                  metrosHastaFlecha <= longitud &&
+                  flechas < MAXIMO_FLECHAS
+                ) {
+                  const proporcion = metrosHastaFlecha / longitud;
+                  const etiqueta = document.createElement("span");
+                  etiqueta.textContent = "➤";
+                  etiqueta.setAttribute("aria-hidden", "true");
+                  Object.assign(etiqueta.style, {
+                    display: "block",
+                    color: "#08366b",
+                    fontSize: "14px",
+                    lineHeight: "16px",
+                    textShadow: "0 0 3px white",
+                    transform: `rotate(${angulo}deg)`,
+                  });
+                  leaflet
+                    .marker(
+                      [
+                        inicio.lat + (fin.lat - inicio.lat) * proporcion,
+                        inicio.lng + (fin.lng - inicio.lng) * proporcion,
+                      ],
+                      {
+                        interactive: false,
+                        keyboard: false,
+                        icon: leaflet.divIcon({
+                          className: "",
+                          html: etiqueta,
+                          iconSize: [16, 16],
+                          iconAnchor: [8, 8],
+                        }),
+                      },
+                    )
+                    .addTo(mapa);
+                  flechas++;
+                  metrosHastaFlecha += SEPARACION_FLECHAS_METROS;
+                }
+                metrosHastaFlecha -= longitud;
+              }
+            }
           }
           const marcadorOrigen = leaflet
             .marker([datos.origen.lat, datos.origen.lon], {
@@ -135,7 +202,8 @@ export function MapaRuta({
           }
           /** Solo se grafican las paradas con coordenadas finitas; el origen ya fue validado. */
           const paradasValidas = datos.ruta.paradas.filter(
-            (parada) => Number.isFinite(parada.lat) && Number.isFinite(parada.lon),
+            (parada) =>
+              Number.isFinite(parada.lat) && Number.isFinite(parada.lon),
           );
           /** El origen y las paradas numeradas definen el encuadre del mapa. */
           const puntos: [number, number][] = [
@@ -220,16 +288,16 @@ export function MapaRuta({
             .
           </p>
           <p className="text-sm text-muted-foreground">
-            Origen O, paradas numeradas y retorno. Distancias y tiempos estimados
-            sobre OpenStreetMap, sin tráfico en vivo.
+            Origen O, paradas numeradas y retorno. Distancias y tiempos
+            estimados sobre OpenStreetMap, sin tráfico en vivo.
           </p>
         </>
       ) : (
         <>
           <h2 className="font-display text-xl font-bold">Mapa de paradas</h2>
           <p className="text-xs text-muted-foreground">
-            Mostrando origen y paradas numeradas. Pulsa «Ver recorrido por calles» para
-            trazar el camino vial.
+            Mostrando origen y paradas numeradas. Pulsa «Ver recorrido por
+            calles» para trazar el camino vial.
           </p>
         </>
       )}

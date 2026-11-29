@@ -15,11 +15,35 @@ import {
   orientacionErrorRuta,
   productosSinCobertura,
   type MedioTransporte,
+  type Combustible,
 } from "./rutas-api";
 import { MapaRuta } from "./MapaRuta";
 import { SelectorOrigen } from "./SelectorOrigen";
 import { ArticulosSinCobertura, ResultadoRuta } from "./ResultadoRuta";
 import { useRutaLista, type EstadoRuta } from "./useRutaLista";
+
+// ===== Supuestos editables del combustible; no representan precios en vivo =====
+const RENDIMIENTO_INICIAL_KM_L = 12;
+const PRECIO_INICIAL_LITRO = 1300;
+const RENDIMIENTO_MINIMO_KM_L = 1;
+const RENDIMIENTO_MAXIMO_KM_L = 100;
+const PRECIO_MINIMO_LITRO = 1;
+const PRECIO_MAXIMO_LITRO = 10000;
+const PASO_RENDIMIENTO_KM_L = 0.1;
+const PASO_PRECIO_LITRO = 1;
+const AVISO_COMBUSTIBLE_INVALIDO = `Ingresa un rendimiento entre ${RENDIMIENTO_MINIMO_KM_L} y ${RENDIMIENTO_MAXIMO_KM_L} km/l y un precio entre ${PRECIO_MINIMO_LITRO} y ${PRECIO_MAXIMO_LITRO} CLP/l. No se aplicaron cambios.`;
+
+/** Valida el borrador antes de modificar los supuestos usados en la ruta. */
+export function combustibleValido(combustible: Combustible): boolean {
+  return (
+    Number.isFinite(combustible.rendimiento_km_l) &&
+    Number.isFinite(combustible.precio_litro) &&
+    combustible.rendimiento_km_l >= RENDIMIENTO_MINIMO_KM_L &&
+    combustible.rendimiento_km_l <= RENDIMIENTO_MAXIMO_KM_L &&
+    combustible.precio_litro >= PRECIO_MINIMO_LITRO &&
+    combustible.precio_litro <= PRECIO_MAXIMO_LITRO
+  );
+}
 
 const OPCIONES_TRANSPORTE: {
   valor: MedioTransporte;
@@ -158,6 +182,11 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
   const seleccionValida = esListaIDValida(listaID);
   const [medioTransporteSeleccionado, setMedioTransporteSeleccionado] =
     useState<MedioTransporte>("vehiculo");
+  const [combustible, setCombustible] = useState<Combustible>({
+    rendimiento_km_l: RENDIMIENTO_INICIAL_KM_L,
+    precio_litro: PRECIO_INICIAL_LITRO,
+  });
+  const [avisoCombustible, setAvisoCombustible] = useState("");
   // null = ruta estimada; un medio solo se fija con la acción explícita.
   const [medioSolicitado, setMedioSolicitado] =
     useState<MedioTransporte | null>(null);
@@ -182,6 +211,7 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
     listaID,
     medioSolicitado ?? undefined,
     origen,
+    { medio: medioTransporteSeleccionado, combustible },
   );
   const recorridoVialVigente =
     estado.tipo === "resultado" &&
@@ -236,20 +266,19 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
     );
   }
   /** Resumen del origen actual para el encabezado del panel de ajustes. */
-  const origenResumen =
-    origen
-      ? origenManual
-        ? "Punto elegido en el mapa"
-        : "Ubicación indicada desde este navegador"
-      : "Centro de Temuco (por defecto)";
+  const origenResumen = origen
+    ? origenManual
+      ? "Punto elegido en el mapa"
+      : "Ubicación indicada desde este navegador"
+    : "Centro de Temuco (por defecto)";
   /** Muestra el medio usado en la ruta o el estado estimado cuando no hay recorrido vial. */
   const modoResumen =
     estado.tipo === "resultado" &&
     estado.datos.fuente_recorrido === "ors_osm" &&
     estado.datos.medio_transporte !== undefined
-      ? OPCIONES_TRANSPORTE.find(
+      ? (OPCIONES_TRANSPORTE.find(
           (opcion) => opcion.valor === estado.datos.medio_transporte,
-        )?.etiqueta ?? "Medio de transporte"
+        )?.etiqueta ?? "Medio de transporte")
       : "Estimado";
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
@@ -349,7 +378,10 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                           name="medio-transporte"
                           value={valor}
                           checked={medioTransporteSeleccionado === valor}
-                          onChange={() => setMedioTransporteSeleccionado(valor)}
+                          onChange={() => {
+                            setMedioTransporteSeleccionado(valor);
+                            setMedioSolicitado(null);
+                          }}
                           className="sr-only"
                         />
                         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
@@ -360,6 +392,75 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                     ))}
                   </div>
                 </fieldset>
+                {medioTransporteSeleccionado === "vehiculo" && (
+                  <form
+                    className="flex flex-wrap items-end gap-3"
+                    onInvalid={() =>
+                      setAvisoCombustible(AVISO_COMBUSTIBLE_INVALIDO)
+                    }
+                    onInput={() => setAvisoCombustible("")}
+                    onSubmit={(evento) => {
+                      evento.preventDefault();
+                      const formulario = new FormData(evento.currentTarget);
+                      const rendimiento = Number(formulario.get("rendimiento"));
+                      const precio = Number(formulario.get("precio"));
+                      if (
+                        !combustibleValido({
+                          rendimiento_km_l: rendimiento,
+                          precio_litro: precio,
+                        })
+                      ) {
+                        setAvisoCombustible(AVISO_COMBUSTIBLE_INVALIDO);
+                        return;
+                      }
+                      setAvisoCombustible("");
+                      setCombustible({
+                        rendimiento_km_l: rendimiento,
+                        precio_litro: precio,
+                      });
+                    }}
+                  >
+                    <label className="text-sm">
+                      Rendimiento (km/l)
+                      <input
+                        className="ml-2 w-24 rounded border border-border p-2"
+                        name="rendimiento"
+                        type="number"
+                        min={RENDIMIENTO_MINIMO_KM_L}
+                        max={RENDIMIENTO_MAXIMO_KM_L}
+                        step={PASO_RENDIMIENTO_KM_L}
+                        required
+                        defaultValue={combustible.rendimiento_km_l}
+                      />
+                    </label>
+                    <label className="text-sm">
+                      Combustible (CLP/l)
+                      <input
+                        className="ml-2 w-28 rounded border border-border p-2"
+                        name="precio"
+                        type="number"
+                        min={PRECIO_MINIMO_LITRO}
+                        max={PRECIO_MAXIMO_LITRO}
+                        step={PASO_PRECIO_LITRO}
+                        required
+                        defaultValue={combustible.precio_litro}
+                      />
+                    </label>
+                    <Button type="submit" variant="outline">
+                      Aplicar combustible
+                    </Button>
+                    {avisoCombustible && (
+                      <p role="alert" className="w-full text-sm">
+                        {avisoCombustible}
+                      </p>
+                    )}
+                    <p className="w-full text-xs text-muted-foreground">
+                      Valores de ejemplo editables, no precios en vivo. El
+                      combustible de ida y regreso interviene al elegir las
+                      tiendas.
+                    </p>
+                  </form>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     onClick={verRecorridoPorCalles}
@@ -441,13 +542,22 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                   )}
                   <p className="text-xs text-muted-foreground">
                     La ubicación solo se solicita con tu permiso y no se guarda
-                    en tu perfil. Al pedir el recorrido por calles, el Motor
-                    envía el origen y las sucursales a openrouteservice. Los
-                    mapas cargan teselas desde los servidores de OpenStreetMap,
-                    que reciben la zona visible y la dirección IP de tu
-                    navegador. En móvil se necesita HTTPS; localhost permite la
-                    prueba local.
+                    en tu perfil
                   </p>
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer py-2">
+                      Más información
+                    </summary>
+                    <p>
+                      Al pedir el recorrido por calles, el Motor envía el origen
+                      y las sucursales a openrouteservice. Los mapas cargan
+                      teselas desde los servidores de OpenStreetMap, que reciben
+                      la zona visible y la dirección IP de tu navegador. En
+                      cualquier dispositivo se necesita HTTPS o localhost para
+                      obtener tu ubicación. Se solicita una sola lectura al
+                      pulsar el botón; no se sigue tu movimiento.
+                    </p>
+                  </details>
                   {avisoUbicacion && (
                     <p role="status" className="text-sm">
                       {avisoUbicacion}
