@@ -563,3 +563,27 @@ def test_rescatar_filtros_de_error_groq_desenvuelve_arguments_de_tool_use_failed
     respuesta_texto = MagicMock(spec=httpx.Response)
     respuesta_texto.json.return_value = cuerpo_texto
     assert rescatar_filtros_de_error_groq(respuesta_texto) == {"palabras_clave": ["oliva"]}
+
+
+def test_filtrar_productos_ignora_unidad_escrita_completa():
+    """
+    Verifica que 'leche descremada 1 litro' encuentre 'Caja, 1 L' (bug real: devolvía 0 productos)
+    y que el número siga filtrando el tamaño, dejando fuera la caja de 200 ml.
+    """
+    catalogo = [
+        {"id": 1, "nombre": "Leche Blanca Descremada Caja, 1 L", "precio": 1000.0, "categoria": "leches"},
+        {"id": 2, "nombre": "Leche Descremada Caja, 200 ml", "precio": 610.0, "categoria": "leches"},
+    ]
+    filtrados = filtrar_productos(catalogo, {"palabras_clave": ["leche descremada 1 litro"]})
+
+    assert [producto["id"] for producto in filtrados] == [1]
+
+
+def test_filtrar_productos_frase_solo_con_unidad_no_acepta_todo():
+    """Verifica que una frase compuesta solo por una unidad ('litro') no calce con cualquier producto."""
+    catalogo = [
+        {"id": 1, "nombre": "Leche Blanca Descremada Caja, 1 L", "precio": 1000.0, "categoria": "leches"},
+    ]
+    filtrados = filtrar_productos(catalogo, {"palabras_clave": ["litro"]})
+
+    assert filtrados == []

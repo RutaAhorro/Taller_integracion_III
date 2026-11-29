@@ -145,6 +145,27 @@ LONGITUD_MINIMA_PREFIJO = 4
 
 # Incluye dígitos para distinguir variantes como "arroz grado 2" frente a "arroz grado 1".
 PATRON_SEPARADOR_TERMINOS = re.compile(r"[^a-zA-Z0-9ñáéíóúü]+")
+
+# Bug real con "leche descremada 1 litro": el usuario escribe la unidad completa, pero los
+# títulos la abrevian ("1 L", "1Lt"), así que ningún producto calzaba. Al comparar se ignoran
+# estas palabras; el número ("1") sigue en la frase y conserva el tamaño pedido.
+PALABRAS_UNIDAD_MEDIDA = frozenset(
+    {
+        "litro",
+        "litros",
+        "lt",
+        "lts",
+        "mililitro",
+        "mililitros",
+        "kilo",
+        "kilos",
+        "kilogramo",
+        "kilogramos",
+        "gramo",
+        "gramos",
+        "gr",
+    }
+)
 # El respaldo desde el mensaje libre descarta números para no rescatar montos como "$2.000" ("000").
 PATRON_SEPARADOR_PALABRAS_RESPALDO = re.compile(r"[^a-zA-Zñáéíóúü]+")
 
@@ -437,6 +458,9 @@ def _coincide_por_texto(frase: str, producto: dict, exigir_todos: bool = True) -
         return False
 
     terminos = _separar_terminos(frase_normalizada) or [frase_normalizada]
+    # Si la frase trae solo unidades ("litro"), se conservan para no aceptar cualquier producto.
+    terminos_sin_unidades = [termino for termino in terminos if termino not in PALABRAS_UNIDAD_MEDIDA]
+    terminos = terminos_sin_unidades or terminos
     if exigir_todos:
         # Todos los términos de la frase deben calzar: "aji verde" exige "aji" y "verde".
         return all(any(_texto_contiene(termino, objetivo) for objetivo in objetivos) for termino in terminos)
