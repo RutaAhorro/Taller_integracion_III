@@ -397,7 +397,7 @@ export function ResultadoRuta({
             {base !== null && ahorro !== null
               ? `Comparado con ${base.cadena || base.nombre}: ${formatPrice(base.total)} para los mismos artículos cubiertos.`
               : datos.no_cubiertos.length > 0
-                ? "Los artículos incluidos se organizaron sin una tienda única comparable; los excluidos aparecen más abajo."
+                ? "Los artículos incluidos se organizaron sin una tienda única comparable; los excluidos aparecen más arriba."
                 : ruta.paradas.length === 1
                   ? "Los artículos incluidos quedan en una sola tienda; no hay otra tienda comparable para medir ahorro."
                   : "Ninguna tienda cercana tiene todos los productos; se reparten entre las paradas para cubrir la lista."}

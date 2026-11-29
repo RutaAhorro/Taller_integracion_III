@@ -670,11 +670,13 @@ function renderizarGuardado(persistencia) {
 test("calcularRutaDirecta crea la lista rápida, confirma y retorna el recibo de la lista", async () => {
   const original = globalThis.fetch;
   const llamadas = [];
+  const ID_LISTA_RAPIDA = "11111111-1111-1111-1111-111111111111";
+  const ID_LISTA_CONFIRMADA = "22222222-2222-2222-2222-222222222222";
   globalThis.fetch = async (url, opciones) => {
     llamadas.push({ url, opciones });
     return new Response(
       JSON.stringify({
-        id: ID_LISTA,
+        id: ID_LISTA_RAPIDA,
         nombre: "Compra rápida",
         estado: "activa",
         total_articulos: 1,
@@ -692,13 +694,13 @@ test("calcularRutaDirecta crea la lista rápida, confirma y retorna el recibo de
       items: [{ product: producto, quantity: 2 }],
     },
     almacen: {
-      confirmar: async () => ({ lista_id: ID_LISTA, aplicado: true }),
+      confirmar: async () => ({ lista_id: ID_LISTA_CONFIRMADA, aplicado: true }),
     },
   };
   try {
     const guardado = renderizarGuardado(persistenciaPrueba);
     const listaId = await guardado.calcularRutaDirecta();
-    assert.equal(listaId, ID_LISTA);
+    assert.equal(listaId, ID_LISTA_CONFIRMADA);
     assert.equal(llamadas.length, 1);
     assert.equal(llamadas[0].url, "/api/v1/listas");
     assert.equal(llamadas[0].opciones.method, "POST");
@@ -731,6 +733,24 @@ test("calcularRutaDirecta no crea listas huérfanas ante envío pendiente o conf
         listo: true,
         conflicto: { version: 5 },
         items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "no listo",
+      estado: {
+        intento: null,
+        listo: false,
+        conflicto: null,
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "sin items",
+      estado: {
+        intento: null,
+        listo: true,
+        conflicto: null,
+        items: [],
       },
     },
   ];

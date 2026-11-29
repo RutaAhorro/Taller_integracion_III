@@ -264,15 +264,22 @@ export function MapaRuta({
             Ver recorrido completo
           </button>
         ) : (
-          onPedirRecorridoVial && (
-            <button
-              type="button"
-              className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
-              onClick={onPedirRecorridoVial}
-            >
-              Ver recorrido completo
-            </button>
-          )
+          <button
+            type="button"
+            className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+            onClick={() => accionesMapa.current?.verRecorrido()}
+          >
+            Ver recorrido completo
+          </button>
+        )}
+        {onPedirRecorridoVial && !recorridoVial && (
+          <button
+            type="button"
+            className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+            onClick={onPedirRecorridoVial}
+          >
+            Ver recorrido por calles
+          </button>
         )}
       </div>
       {error && (

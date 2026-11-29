@@ -204,7 +204,11 @@ export function CartSidebar() {
 
         {items.length > 0 && !guardado.abierto && (
           <div className="border-t border-border bg-secondary/30 p-5">
-            <ErrorGuardado error={guardado.error} />
+            {guardado.error ? (
+              <div className="mb-3">
+                <ErrorGuardado error={guardado.error} />
+              </div>
+            ) : null}
             <div className="mb-4 flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">
                 Referencia del catálogo
