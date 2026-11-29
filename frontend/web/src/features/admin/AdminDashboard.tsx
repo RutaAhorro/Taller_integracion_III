@@ -10,12 +10,12 @@ import { ADMIN_ROLES, type AdminSection } from './admin-types';
 import { useAdminSources, useAdminUsers } from './useAdminData';
 
 const estilosEstado = {
-  Activo: 'bg-[#e3f1e4] text-[#376344]',
-  Inactivo: 'bg-[#eef0ed] text-[#667061]',
-  Operativa: 'bg-[#e3f1e4] text-[#376344]',
-  'Sin datos': 'bg-[#fff0d8] text-[#9a641c]',
-  Advertencia: 'bg-[#fff0d8] text-[#9a641c]',
-  Inactiva: 'bg-[#eef0ed] text-[#667061]',
+  Activo: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+  Inactivo: 'bg-muted text-muted-foreground',
+  Operativa: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+  'Sin datos': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  Advertencia: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  Inactiva: 'bg-muted text-muted-foreground',
 };
 
 function EtiquetaEstado({ estado }: { estado: keyof typeof estilosEstado }) {
@@ -28,7 +28,7 @@ function EsqueletoTabla({ filas = 4, columnas = 4 }: { filas?: number; columnas?
       {Array.from({ length: filas }).map((_, fila) => (
         <div key={fila} className="flex gap-3">
           {Array.from({ length: columnas }).map((_, columna) => (
-            <div key={columna} className="h-9 flex-1 animate-pulse rounded-lg bg-[#edf0eb]" />
+            <div key={columna} className="h-9 flex-1 animate-pulse rounded-lg bg-muted" />
           ))}
         </div>
       ))}
@@ -38,7 +38,7 @@ function EsqueletoTabla({ filas = 4, columnas = 4 }: { filas?: number; columnas?
 
 function AvisoError({ mensaje, alReintentar }: { mensaje: string; alReintentar: () => void }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-[#edf0eb] bg-[#fdf3f1] p-4 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+    <div className="flex flex-col gap-2 border-b border-border/70 bg-destructive/10 p-4 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
       <p className="flex items-center gap-2 text-destructive">
         <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
         <span>{mensaje}</span>
@@ -106,8 +106,8 @@ function TablaUsuarios({ mostrarAcciones = false }: { mostrarAcciones?: boolean 
   const hayMutacionPendiente = idPendiente !== null;
 
   return (
-    <section className="rounded-2xl border border-[#dfe5dc] bg-white shadow-sm">
-      <div className="flex flex-col gap-4 border-b border-[#edf0eb] p-5 md:flex-row md:items-center md:justify-between">
+    <section className="rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-col gap-4 border-b border-border/70 p-5 md:flex-row md:items-center md:justify-between">
         <div><h2 className="text-lg font-bold">Usuarios recientes</h2><p className="text-sm text-muted-foreground">Administra las cuentas y sus permisos.</p></div>
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={consulta} onChange={(evento) => setConsulta(evento.target.value)} placeholder="Buscar usuario..." className="pl-9 shadow-none" /></div>
@@ -121,7 +121,7 @@ function TablaUsuarios({ mostrarAcciones = false }: { mostrarAcciones?: boolean 
         <>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[840px] text-left text-sm">
-              <thead className="bg-[#fafbf9] text-xs uppercase tracking-wider text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3 font-bold">Usuario</th>
                   <th className="px-5 py-3 font-bold">Rol</th>
@@ -130,15 +130,15 @@ function TablaUsuarios({ mostrarAcciones = false }: { mostrarAcciones?: boolean 
                   {mostrarAcciones && <th className="px-5 py-3 font-bold">Acción</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf0eb]">
+              <tbody className="divide-y divide-border/70">
                 {usuarios.map((usuario) => {
                   const estaActivo = usuario.status === 'Activo';
                   const ocupado = idPendiente === usuario.id;
                   const esPropio = usuarioActual?.id === usuario.id;
                   const rolEditable = (ADMIN_ROLES as readonly string[]).includes(usuario.role);
                   return (
-                    <tr key={usuario.id} className="hover:bg-[#fcfdfb]">
-                      <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-[#ebe5db] text-xs font-bold text-[#4a5a3f]">{usuario.initials}</span><div><p className="font-bold">{usuario.name}</p><p className="text-xs text-muted-foreground">{usuario.email}</p></div></div></td>
+                    <tr key={usuario.id} className="hover:bg-accent/40">
+                      <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{usuario.initials}</span><div><p className="font-bold">{usuario.name}</p><p className="text-xs text-muted-foreground">{usuario.email}</p></div></div></td>
                       <td className="px-5 py-4 text-muted-foreground">
                         {mostrarAcciones ? (
                           <select
@@ -184,7 +184,7 @@ function TablaUsuarios({ mostrarAcciones = false }: { mostrarAcciones?: boolean 
           </div>
           {!error && usuarios.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No encontramos usuarios con esos filtros.</p>}
           {paginacion.total > 0 && (
-            <div className="flex flex-col gap-3 border-t border-[#edf0eb] px-5 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-border/70 px-5 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <p>Mostrando {inicio}–{fin} de {paginacion.total} usuarios</p>
               <div className="flex items-center gap-2">
                 <button
@@ -232,20 +232,20 @@ function TablaFuentes() {
   const hayMutacionPendiente = idPendiente !== null;
 
   return (
-    <section className="rounded-2xl border border-[#dfe5dc] bg-white shadow-sm">
-      <div className="flex flex-col gap-4 border-b border-[#edf0eb] p-5 md:flex-row md:items-center md:justify-between"><div><h2 className="text-lg font-bold">Fuentes conectadas</h2><p className="text-sm text-muted-foreground">Supervisa el estado de las fuentes de precios.</p></div><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={consulta} onChange={(evento) => setConsulta(evento.target.value)} placeholder="Buscar fuente..." className="pl-9 shadow-none" /></div></div>
+    <section className="rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-col gap-4 border-b border-border/70 p-5 md:flex-row md:items-center md:justify-between"><div><h2 className="text-lg font-bold">Fuentes conectadas</h2><p className="text-sm text-muted-foreground">Supervisa el estado de las fuentes de precios.</p></div><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={consulta} onChange={(evento) => setConsulta(evento.target.value)} placeholder="Buscar fuente..." className="pl-9 shadow-none" /></div></div>
       {error && <AvisoError mensaje={error} alReintentar={recargar} />}
       {cargando ? <EsqueletoTabla filas={4} columnas={5} /> : (
         <>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="bg-[#fafbf9] text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3 font-bold">Fuente</th><th className="px-5 py-3 font-bold">Estado</th><th className="px-5 py-3 font-bold">Última sincronización</th><th className="px-5 py-3 font-bold">Productos</th><th className="px-5 py-3 font-bold">Sucursales</th><th className="px-5 py-3 font-bold">Habilitada</th></tr></thead>
-              <tbody className="divide-y divide-[#edf0eb]">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3 font-bold">Fuente</th><th className="px-5 py-3 font-bold">Estado</th><th className="px-5 py-3 font-bold">Última sincronización</th><th className="px-5 py-3 font-bold">Productos</th><th className="px-5 py-3 font-bold">Sucursales</th><th className="px-5 py-3 font-bold">Habilitada</th></tr></thead>
+              <tbody className="divide-y divide-border/70">
                 {fuentesFiltradas.map((fuente) => {
                   const ocupado = idPendiente === fuente.id;
                   return (
-                    <tr key={fuente.id} className="hover:bg-[#fcfdfb]">
-                      <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-[#ebe5db] text-sm font-bold text-[#4a5a3f]">{fuente.name.charAt(0)}</span><div><p className="font-bold">{fuente.name}</p><p className="text-xs text-muted-foreground">{fuente.type}</p></div></div></td>
+                    <tr key={fuente.id} className="hover:bg-accent/40">
+                      <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-sm font-bold text-secondary-foreground">{fuente.name.charAt(0)}</span><div><p className="font-bold">{fuente.name}</p><p className="text-xs text-muted-foreground">{fuente.type}</p></div></div></td>
                       <td className="px-5 py-4"><EtiquetaEstado estado={fuente.status} /></td>
                       <td className="px-5 py-4 text-muted-foreground">{fuente.lastSync}</td>
                       <td className="px-5 py-4 font-mono text-xs">{fuente.products.toLocaleString('es-CL')}</td>
@@ -305,7 +305,7 @@ export default function AdminDashboard() {
   return (
     <AdminLayout>
       {!ADMIN_HAS_BACKEND && (
-        <p className="mb-4 rounded-xl border border-[#dfe5dc] bg-[#fafbf9] px-4 py-2.5 text-xs text-muted-foreground" role="note">
+        <p className="mb-4 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-xs text-muted-foreground" role="note">
           Administración no disponible: falta configurar VITE_API_URL. No se muestran datos de ejemplo.
         </p>
       )}

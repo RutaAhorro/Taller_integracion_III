@@ -2,8 +2,10 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   /* =========================================
      1. PALETA BASE (verde oliva)
      ========================================= */
@@ -132,6 +134,49 @@
   --panel-card-border: rgba(42, 51, 36, 0.1);
   --panel-muted: rgba(42, 51, 36, 0.6);
   --panel-accent: var(--brand-primary);
+}
+
+.dark {
+  color-scheme: dark;
+  --brand-primary: #7F9E6C;
+  --brand-primary-dark: #B7CEAA;
+  --earth-light: #252E24;
+  --earth-hover: #2F3B2E;
+  --amber: #E0B27F;
+  --bg-warm: #121712;
+  --surface-white: #1A211A;
+  --text-main: #EEF1EC;
+  --text-muted: #A9B4A4;
+  --border-color: #313E2F;
+  --semantic-destructive: #E06353;
+  --ai-purple: #B592B0;
+  --primary-foreground: #0F140E;
+  --destructive-foreground: #FFFFFF;
+  --sidebar-primary-foreground: #0F140E;
+  --discount-foreground: #0F140E;
+  --brand-dark: #B7CEAA;
+  --brand-dark-2: #0C110C;
+  --is-dark: 1;
+  --landing-olive: #8FB07C;
+  --landing-olive-soft: #1F2A1E;
+  --landing-amber: #E0B27F;
+  --landing-amber-soft: #2E251B;
+  --landing-terracotta: #E06353;
+  --landing-terracotta-soft: #311E1C;
+  --landing-sky: #84B2C4;
+  --landing-sky-soft: #1C272C;
+  --landing-malva: #B592B0;
+  --landing-malva-soft: #292028;
+  --panel-card-border: rgba(238, 241, 236, 0.12);
+  --panel-muted: rgba(238, 241, 236, 0.65);
+  --shadow-2xs: 0 1px 2px rgba(0, 0, 0, .1);
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, .15);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, .2);
+  --shadow: 0 4px 12px rgba(0, 0, 0, .3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .4);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, .5);
+  --shadow-xl: 0 24px 64px rgba(0, 0, 0, .55);
+  --shadow-2xl: 0 32px 80px rgba(0, 0, 0, .6);
 }
 
 @theme inline {
@@ -264,4 +309,14 @@ input[type="button"],
 input[type="submit"],
 input[type="reset"] {
   cursor: pointer;
+}
+
+.dark .leaflet-tile-pane {
+  filter: brightness(0.75) contrast(1.06) saturate(0.85);
+}
+.dark .leaflet-control-attribution,
+.dark .leaflet-control-zoom a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
 }

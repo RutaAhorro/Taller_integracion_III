@@ -170,7 +170,7 @@ export default function ProductDetail() {
               <PackageCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <div>
                 <p className="text-xs text-muted-foreground">Disponibilidad</p>
-                <p className={producto.inStock ? 'font-semibold text-green-700' : 'font-semibold text-destructive'}>
+                <p className={producto.inStock ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'font-semibold text-destructive'}>
                   {producto.inStock ? 'En stock' : 'Sin stock'}
                 </p>
               </div>

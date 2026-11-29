@@ -18,9 +18,9 @@ type PropiedadesTarjetaProducto = {
 }
 
 const INTERFAZ_INVENTARIO = {
-  in:  { label: 'En stock',  cls: 'bg-green-100 text-green-700',  icon: Package      },
-  low: { label: 'Stock bajo', cls: 'bg-amber-100 text-amber-700', icon: AlertCircle  },
-  out: { label: 'Sin stock',  cls: 'bg-red-100 text-red-700', icon: AlertCircle  },
+  in:  { label: 'En stock',  cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300',  icon: Package      },
+  low: { label: 'Stock bajo', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300', icon: AlertCircle  },
+  out: { label: 'Sin stock',  cls: 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300', icon: AlertCircle  },
 } as const
 
 export function ProductCard({ product, marketName, marketLogo, onAdd }: PropiedadesTarjetaProducto) {
@@ -40,7 +40,7 @@ export function ProductCard({ product, marketName, marketLogo, onAdd }: Propieda
       to={ROUTES.PRODUCTO_DETALLE(product.id)}
       className="group flex h-full flex-col overflow-hidden rounded-xl border-2 border-border bg-card transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_var(--color-border)]"
     >
-      <div className="relative aspect-square bg-white flex items-center justify-center overflow-hidden">
+      <div className="relative aspect-square bg-white dark:bg-white/95 flex items-center justify-center overflow-hidden">
         {porcentajeDescuento > 0 && (
           <span className="absolute top-2 left-2 z-10 rounded bg-discount px-1.5 py-0.5 text-[10px] font-bold text-discount-foreground shadow-sm">
             -{porcentajeDescuento}%

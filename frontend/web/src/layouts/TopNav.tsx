@@ -1,12 +1,13 @@
 // Cabecera con búsqueda, acceso al menú y acciones de la sesión.
 import { useState, type FormEvent, useEffect, useRef } from 'react'
-import { Menu, MapPin, Search, ShoppingBasket, CircleUserRound, Bot, User, LogOut, Compass, ListChecks, Route, Shield } from 'lucide-react'
+import { Menu, MapPin, Search, ShoppingBasket, CircleUserRound, Bot, User, LogOut, Compass, ListChecks, Route, Shield, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ROUTES } from '@/app/routes'
 import { useAuth } from '@/features/autenticacion/useAuth'
 import { useCart } from '@/features/catalogo/CartContext'
 import { normalizeRole, ROLE_ADMIN } from '@/features/autenticacion/roles'
+import { useTheme } from '@/lib/useTheme'
 
 type PropiedadesNavegacionSuperior = {
     query: string
@@ -26,6 +27,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
     const esAdmin = normalizeRole(user?.rol) === ROLE_ADMIN;
     const { pathname } = useLocation();
     const { totalItems, totalPrice, setIsCartOpen } = useCart();
+    const { esOscuro, alternarTema } = useTheme();
 
     useEffect(() => {
         setConsultaLocal(query || '');
@@ -146,6 +148,21 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                 </nav>
 
                 <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 rounded-full border border-border bg-background shadow-sm hover:bg-accent transition-colors"
+                        onClick={alternarTema}
+                        aria-label={esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                        title={esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                        aria-pressed={esOscuro}
+                    >
+                        {esOscuro ? (
+                            <Sun className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                            <Moon className="h-5 w-5" aria-hidden="true" />
+                        )}
+                    </Button>
                     <Button
                         variant="ghost"
                         size="icon"

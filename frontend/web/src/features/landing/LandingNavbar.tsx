@@ -1,12 +1,14 @@
 // Navegación adaptable de la portada; controla apertura, cierre y desplazamiento del menú móvil.
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Menu, ShoppingBasket, X } from "lucide-react";
+import { Menu, Moon, ShoppingBasket, Sun, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useTheme } from "@/lib/useTheme";
 import datosPortada from '@/features/landing/landing.json';
 
 export function LandingNavbar() {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const { esOscuro, alternarTema } = useTheme();
 
   // Cierra con Escape y bloquea el desplazamiento del fondo durante la apertura.
   useEffect(() => {
@@ -23,7 +25,7 @@ export function LandingNavbar() {
   }, [menuAbierto]);
 
   return (
-    <nav className="sticky top-0 z-50 bg-[oklch(0.958_0.015_90/0.85)] backdrop-blur-[14px] border-b-2 border-border">
+    <nav className="sticky top-0 z-50 bg-background/85 backdrop-blur-[14px] border-b-2 border-border">
       <div className="max-w-[1300px] mx-auto px-4 md:px-6 flex items-center justify-between gap-8 h-[76px]">
         <Link to="/" className="flex items-center gap-3 no-underline text-foreground">
           <span className="relative w-[44px] h-[44px] rounded-[var(--radius)] flex items-center justify-center text-[1.25rem] text-primary-foreground bg-gradient-to-br from-[var(--brand)] to-[var(--brand-dark)] border-2 border-border shadow-[3px_3px_0_var(--color-border)] overflow-hidden">
@@ -61,6 +63,20 @@ export function LandingNavbar() {
               ? <X size={20} aria-hidden="true" />
               : <Menu size={20} aria-hidden="true" />
             }
+          </button>
+          <button
+            type="button"
+            onClick={alternarTema}
+            aria-label={esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            title={esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            aria-pressed={esOscuro}
+            className="inline-flex items-center justify-center w-10 h-10 border-2 border-border rounded-[var(--radius)] bg-card text-foreground hover:bg-accent transition-colors cursor-pointer"
+          >
+            {esOscuro ? (
+              <Sun size={18} aria-hidden="true" />
+            ) : (
+              <Moon size={18} aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

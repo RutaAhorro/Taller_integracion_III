@@ -41,13 +41,13 @@ export function AdminLayout({ children }: PropiedadesDisenoAdmin) {
   }, [barraLateralAbierta]);
 
   return (
-    <div className="min-h-dvh bg-[#f5f6f2] text-foreground">
+    <div className="min-h-dvh bg-background text-foreground">
       <div className="flex min-h-dvh">
         {barraLateralAbierta && (
           <button
             type="button"
             aria-label="Cerrar menú"
-            className="fixed inset-0 z-30 bg-[#2a3324]/30 lg:hidden"
+            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
             onClick={() => setBarraLateralAbierta(false)}
           />
         )}
@@ -56,7 +56,7 @@ export function AdminLayout({ children }: PropiedadesDisenoAdmin) {
           role="dialog"
           aria-modal={barraLateralAbierta ? true : undefined}
           aria-label="Menú de administración"
-          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[#dfe5dc] bg-[#263524] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-border bg-[#263524] dark:bg-[#141D14] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
             barraLateralAbierta ? 'translate-x-0' : '-translate-x-full'
           } ${barraLateralContraida ? 'lg:w-24' : ''}`}
         >
@@ -113,7 +113,7 @@ export function AdminLayout({ children }: PropiedadesDisenoAdmin) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-20 items-center justify-between border-b border-[#dfe5dc] bg-white/80 px-4 backdrop-blur md:px-8">
+          <header className="flex h-20 items-center justify-between border-b border-border bg-card/85 px-4 backdrop-blur md:px-8">
             <div className="flex items-center gap-3">
               <button type="button" className="rounded-lg border border-border p-2 lg:hidden" aria-label="Abrir menú" onClick={() => setBarraLateralAbierta(true)}>
                 <Menu className="size-5" />

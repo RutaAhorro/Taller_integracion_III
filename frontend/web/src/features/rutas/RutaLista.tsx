@@ -287,7 +287,7 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
           <div className="mx-auto w-full max-w-5xl space-y-6 p-4 pb-24 md:px-8 md:pt-8 md:pb-16">
             <header className="relative isolate overflow-hidden rounded-xl border-2 border-border bg-primary px-6 py-3 text-primary-foreground shadow-[8px_8px_0px_var(--color-border)] sm:px-8 md:py-4">
               <div
-                className="absolute inset-0 -z-20 bg-[url('/images/dashboard-seamless.jpg')] bg-cover bg-center opacity-25"
+                className="absolute inset-0 -z-20 bg-[url('/images/dashboard-seamless.jpg')] bg-cover bg-center opacity-25 dark:bg-[url('/images/dashboard-seamless-dark.jpg')] dark:opacity-20"
                 aria-hidden="true"
               />
               <div
