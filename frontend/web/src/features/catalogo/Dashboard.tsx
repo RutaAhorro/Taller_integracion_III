@@ -68,6 +68,12 @@ const CATEGORIAS_PRIORITARIAS = [
   'arroz y legumbres', 'pastas y salsas', 'bebidas', 'huevos', 'aseo y limpieza',
 ]
 
+// Normaliza una cadena de categoría: quita acentos, reemplaza guiones y guiones bajos por espacios,
+// deja minúsculas y quita espacios laterales. Usado para emparejar categorías ignorando diferencias de formato.
+function normalizarClaveCategoria(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]+/g, ' ').toLowerCase().trim()
+}
+
 /** Conserva una muestra representativa de cada categoría sin repetir nombres. */
 function seleccionarRepresentativos(productos: Producto[], maximo: number = MAXIMO_REPRESENTATIVOS): Producto[] {
   const vistosPorNombre = new Set<string>()
@@ -195,22 +201,37 @@ function iconoParaCategoria(slug: string) {
   return LayoutGrid
 }
 
-/** Ordena categorías poniendo las prioritarias al inicio (match normalizado case-insensitive),
- *  y el resto en orden alfabético puro. Evita que empiecen por "Accesorios aseo" o "Ambientadores". */
-function ordenarCategorias(categorias: string[]): string[] {
-  const unicas = Array.from(new Set(categorias.map(c => c.trim().toLowerCase())))
-  const prioritarias: string[] = []
-  const restantes: string[] = []
+/** Ordena categorías poniendo las prioritarias al inicio (respectando el orden exacto de CATEGORIAS_PRIORITARIAS)
+ *  y el resto en orden alfabético con localeCompare('es'). Conserva el casing original de cada cadena.
+ *  Empareja slugs y tildes usando normalizarClaveCategoria. */
+export function ordenarCategorias(categorias: string[]): string[] {
+  // Crear un mapa de categorías prioritarias normalizadas para lookup rápido
+  const prioridadMap = new Map()
+  CATEGORIAS_PRIORITARIAS.forEach((p, i) => {
+    prioridadMap.set(normalizarClaveCategoria(p), i)
+  })
+
+  const unicas = Array.from(new Set(categorias))
+  const prioritarias: { original: string; prioridad: number }[] = []
+  const restantes: { original: string; clave: string }[] = []
+
   for (const cat of unicas) {
-    const normalizado = cat.toLowerCase()
-    if (CATEGORIAS_PRIORITARIAS.includes(normalizado)) {
-      prioritarias.push(cat)
+    const clave = normalizarClaveCategoria(cat)
+    const prioridad = prioridadMap.get(clave)
+    if (prioridad !== undefined) {
+      prioritarias.push({ original: cat, prioridad })
     } else {
-      restantes.push(cat)
+      restantes.push({ original: cat, clave })
     }
   }
-  restantes.sort((a, b) => a.localeCompare(b))
-  return [...prioritarias, ...restantes]
+
+  // Ordenar prioritarias por su índice en CATEGORIAS_PRIORITARIAS (orden exacto)
+  prioritarias.sort((a, b) => a.prioridad - b.prioridad)
+
+  // Ordenar restantes alfabéticamente con localeCompare('es')
+  restantes.sort((a, b) => a.original.localeCompare(b.original, 'es'))
+
+  return [...prioritarias.map((item) => item.original), ...restantes.map((item) => item.original)]
 }
 
 export default function Page() {
@@ -468,7 +489,7 @@ export default function Page() {
                         Explorar todo
                       </button>
                     </div>
-                    <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                    <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap border-t border-border/60 pt-4 text-xs font-medium text-muted-foreground">
                       <div className="flex items-center gap-1.5">
                         <Tag className="h-4 w-4 text-primary" />
                         <span>Precios reales actualizados</span>

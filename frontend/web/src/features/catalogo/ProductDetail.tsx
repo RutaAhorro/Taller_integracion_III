@@ -90,7 +90,7 @@ export default function ProductDetail() {
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 pb-44 sm:pb-12 md:px-6">
 
       <div className="flex items-center gap-3 mb-4">
-        <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium text-underline-hover rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
+        <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium hover:underline rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
           <ArrowLeft className="h-4 w-4" />
           Volver al catálogo
         </Link>

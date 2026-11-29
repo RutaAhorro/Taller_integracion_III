@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ROUTES } from '@/app/routes'
 import { useAuth } from '@/features/autenticacion/useAuth'
 import { useCart } from '@/features/catalogo/CartContext'
+import { normalizeRole, ROLE_ADMIN } from '@/features/autenticacion/roles'
 
 type PropiedadesNavegacionSuperior = {
     query: string
@@ -21,7 +22,8 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
     const [consultaLocal, setConsultaLocal] = useState(query || '');
     const botonMenuUsuarioRef = useRef<HTMLButtonElement | null>(null);
     const navegar = useNavigate();
-    const { user, logout, isLoggingOut } = useAuth();
+    const { user, isGuest, logout, isLoggingOut } = useAuth();
+    const esAdmin = normalizeRole(user?.rol) === ROLE_ADMIN;
     const { pathname } = useLocation();
     const { totalItems, totalPrice, setIsCartOpen } = useCart();
 
@@ -125,7 +127,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                         { ruta: ROUTES.LISTAS, etiqueta: 'Listas', Icono: ListChecks, activa: pathname.startsWith(ROUTES.LISTAS) },
                         { ruta: ROUTES.RUTA, etiqueta: 'Ruta', Icono: Route, activa: pathname.startsWith(ROUTES.RUTA) },
                         { ruta: ROUTES.CHAT, etiqueta: 'Chat IA', Icono: Bot, activa: pathname.startsWith(ROUTES.CHAT) },
-                        ...(user?.rol === 'admin' ? [{ ruta: ROUTES.ADMIN, etiqueta: 'Admin', Icono: Shield, activa: pathname.startsWith(ROUTES.ADMIN) }] : []),
+                        ...(esAdmin ? [{ ruta: ROUTES.ADMIN, etiqueta: 'Admin', Icono: Shield, activa: pathname.startsWith(ROUTES.ADMIN) }] : []),
                     ].map(({ ruta, etiqueta, Icono, activa }) => (
                         <Link
                             key={ruta}
@@ -172,7 +174,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                             {activeCity}
                         </span>
                     </div>
-                    {user ? (
+                    {!isGuest && user ? (
                         <div className="relative hidden md:block">
                             <Button
                                 ref={botonMenuUsuarioRef}
@@ -198,12 +200,12 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                                             <User className="h-4 w-4" />
                                             Mi Perfil
                                         </Link>
-                                        <div className="h-px bg-border w-full" />
+                                        <div className="h-px bg-border w.full" />
                                         <Link to={ROUTES.LISTAS} onClick={() => setMenuDesplegableAbierto(false)} className="flex items-center gap-3 px-4 py-3 text-sm font-medium hover:bg-accent transition-colors">
                                             <ShoppingBasket className="h-4 w-4" />
                                             Mis listas
                                         </Link>
-                                        {user.rol === 'admin' && (
+                                        {esAdmin && (
                                             <Link to={ROUTES.ADMIN} onClick={() => setMenuDesplegableAbierto(false)} className="flex items-center gap-3 px-4 py-3 text-sm font-medium hover:bg-accent transition-colors">
                                                 <Shield className="h-4 w-4" />
                                                 Panel Admin
@@ -225,14 +227,14 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                                 </>
                             )}
                         </div>
-                    ) : (
+                    ) : isGuest || !user ? (
                         <Link
                             to={ROUTES.LOGIN}
-                            className="md:inline-flex items-center gap-2 rounded-full border border-background bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent transition-colors"
+                            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-sm font-semibold hover:bg-accent transition-colors whitespace-nowrap shrink-0"
                         >
                             Iniciar sesión
                         </Link>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </header>

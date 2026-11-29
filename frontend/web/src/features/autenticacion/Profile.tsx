@@ -17,7 +17,7 @@ export default function Profile() {
 
             <main className="p-4 pb-24 sm:px-8 sm:pt-8 md:pb-16 bg-background">
                 <div className="flex items-center gap-3 mb-4">
-                    <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium text-underline-hover rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
+                    <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium hover:underline rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
                         <ArrowLeft className="h-4 w-4" />
                         Volver al catálogo
                     </Link>

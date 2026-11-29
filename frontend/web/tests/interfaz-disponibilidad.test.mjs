@@ -155,8 +155,9 @@ const vistaTopNav = await cargarComponente("../src/layouts/TopNav.tsx", {
       return createElement("button", propiedades, children);
     }
   `),
+  "@/features/autenticacion/roles": crearModulo("export const ROLE_ADMIN = 'admin'; export const normalizeRole = (rol) => String(rol ?? '').trim().toLowerCase();"),
   "@/features/autenticacion/useAuth": crearModulo(
-    'export const useAuth = () => ({ user: { id: "cuenta" }, logout: async () => {}, isLoggingOut: false });',
+    'export const useAuth = () => ({ user: { id: "cuenta" }, isGuest: false, logout: async () => {}, isLoggingOut: false });',
   ),
   "@/features/catalogo/CartContext": urlCarrito,
   "@/app/routes": crearModulo(

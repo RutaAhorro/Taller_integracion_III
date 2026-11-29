@@ -169,8 +169,10 @@ export function SideBar({
       }
       if (evento.key !== 'Tab') return
       const controles = Array.from(referenciaPanel.current?.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'
-      ) ?? []).filter(elemento => !elemento.closest('[inert]'))
+        'button:not(:disabled), a[href], input:not(:disabled), summary, [tabindex="0"]'
+      ) ?? []).filter(elemento =>
+        !elemento.closest('[inert]') && (!elemento.closest('details:not([open])') || elemento.tagName === 'SUMMARY')
+      )
       const primero = controles[0]
       const ultimo = controles[controles.length - 1]
       if (evento.shiftKey && document.activeElement === primero) {
@@ -206,7 +208,7 @@ export function SideBar({
         aria-label="Menú de filtros"
         aria-hidden={!open}
         inert={!open}
-        className={`fixed inset-y-0 left-0 z-[9999] flex w-[19rem] max-w-[85vw] flex-col border-r border-border bg-card ${open ? 'translate-x-0' : '-translate-x-full'} ${open ? 'shadow-2xl' : 'shadow-none'}`}
+        className={`fixed inset-y-0 left-0 z-[9999] flex w-[19rem] max-w-[85vw] flex-col border-r border-border bg-card ${open ? 'translate-x-0' : '-translate-x-full'} ${open ? 'shadow-2xl' : 'shadow-none'} transition-transform duration-300 ease-out`}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
@@ -230,19 +232,18 @@ export function SideBar({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5">
-          {(activeMarket || activeCategory) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onResetFilters()
-                onClose()
-              }}
-              className="w-full justify-center rounded-lg"
-            >
-              Limpiar filtros
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onResetFilters()
+              navegar('/dashboard')
+              onClose()
+            }}
+            className="w-full justify-center rounded-lg"
+          >
+            Limpiar filtros
+          </Button>
           {/* 1) Navegación principal: Inicio, Listas, Ruta y Chat IA */}
           <nav aria-label="Navegación">
             <ul className="flex flex-col gap-1">
@@ -262,11 +263,8 @@ export function SideBar({
               <li>
                 <Link
                   to={ROUTES.LISTAS}
-                  onClick={() => {
-                    onSelectCategory("")
-                    onClose()
-                  }}
-                  className={claseEnlaceNavegacion(pathname === ROUTES.LISTAS && !activeCategory, 'font-medium')}
+                  onClick={onClose}
+                  className={claseEnlaceNavegacion(pathname.startsWith(ROUTES.LISTAS), 'font-medium')}
                 >
                   <Map className="h-4.5 w-4.5" aria-hidden="true" />
                   Listas
@@ -275,11 +273,8 @@ export function SideBar({
               <li>
                 <Link
                   to={ROUTES.RUTA}
-                  onClick={() => {
-                    onSelectCategory("")
-                    onClose()
-                  }}
-                  className={claseEnlaceNavegacion(pathname === ROUTES.RUTA && !activeCategory, 'font-medium')}
+                  onClick={onClose}
+                  className={claseEnlaceNavegacion(pathname.startsWith(ROUTES.RUTA), 'font-medium')}
                 >
                   <MapPin className="h-4.5 w-4.5" aria-hidden="true" />
                   Ruta
@@ -391,7 +386,7 @@ export function SideBar({
                         aria-pressed={activa}
                         onClick={() => manejarSeleccionCategoria(activa ? '' : seleccion)}
                         className={`flex w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
-                          activa ? 'bg-accent text-primary font-bold' : 'text-muted-foreground hover:bg-accent hover:text-primary'}
+                          activa ? 'bg-accent text-primary font-bold' : 'text-muted-foreground hover:bg-accent hover:text-primary'
                         }`}
                       >
                         {formatearCategoria(categoria)}

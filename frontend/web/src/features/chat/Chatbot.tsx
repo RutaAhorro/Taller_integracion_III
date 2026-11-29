@@ -63,13 +63,14 @@ export default function Chatbot() {
   // Cerrar modal con tecla Escape
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (!showAuthModal) return;
       if (event.key === 'Escape') {
         setShowAuthModal(false);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [showAuthModal]);
+  }, [showAuthModal, setShowAuthModal]);
 
   return (
     <div className="flex-1 flex flex-col bg-background text-foreground overflow-hidden relative">
@@ -86,8 +87,9 @@ export default function Chatbot() {
         <div className="flex items-center gap-2">
           {totalItems > 0 && (
             <button
+              type="button"
               onClick={() => setIsCartOpen(true)}
-              className="rounded-md hover:bg-accent text-primary-foreground transition-colors cursor-pointer"
+              className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground rounded-full hover:brightness-110 transition-all cursor-pointer"
               title="Ver carrito y calcular ruta"
             >
               Ver carrito y calcular ruta
@@ -320,7 +322,9 @@ export default function Chatbot() {
               </div>
             </div>
             <button 
+              type="button"
               onClick={() => setShowAuthModal(false)}
+              aria-label="Cerrar"
               className="absolute top-4 right-4 p-1 rounded-full text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="h-5 w-5"/>

@@ -94,6 +94,34 @@ function normalizarProductosRecomendados(valor: unknown): ProductoRecomendadoCha
 }
 
 // Centraliza conversación, sesión y solicitudes para mantener la vista separada del contrato HTTP.
+// ===== Detección local de saludos simples =====
+
+const SALUDOS_PUROS = new Set([
+  'hola',
+  'holi',
+  'buenas',
+  'buenos dias',
+  'buenas tardes',
+  'buenas noches',
+  'hey',
+]);
+
+/** Normaliza un texto preservando letras base de tildes para comparar saludos puros. */
+export function normalizarParaComparar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Detecta únicamente saludos puros (coincidencia exacta) para no interceptar consultas reales. */
+export function esSaludoSimple(texto: string): boolean {
+  return SALUDOS_PUROS.has(normalizarParaComparar(texto));
+}
+
 export function useChatbot() {
   const { isGuest } = useAuth();
   const [mostrarModalAutenticacion, setMostrarModalAutenticacion] = useState(false);
@@ -197,46 +225,25 @@ export function useChatbot() {
 
   // ===== Acciones de la vista =====
 
-  // Normaliza un mensaje para comparar saludes: minúsculas, sin signos de puntuación y sin acentos.
-  const normalizarParaComparar = (m: string) =>
-    m
-      .toLowerCase()
-      .replace(/[^\w\s]/g, '')
-      .replace(/á/gi, 'a')
-      .replace(/é/gi, 'e')
-      .replace(/í/gi, 'i')
-      .replace(/ó/gi, 'o')
-      .replace(/ú/gi, 'u')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  // Detecta saludes simples para responder localmente sin llamar al backend.
-  const esSaludoSimple = (m: string) => {
-    const normal = normalizarParaComparar(m);
-    const saludes = [
-      'hola',
-      'holi',
-      'buenas',
-      'buenos dias',
-      'buenas tardes',
-      'buenas noches',
-      'hey',
-    ];
-    return saludes.some((s) => normal === s || normal.startsWith(s + ' '));
-  };
-
   // Responde localmente un saludo útil, sin llamar al backend.
-  const responderSaludoLocal = () => {
+// Registra tanto el mensaje del usuario como la respuesta del asistente en el historial.
+  const responderSaludoLocal = (textoUsuario: string) => {
     const saludo = '¡Hola! Dime qué producto o comida estás buscando (por ejemplo, «leche por menos de $2.000» o «arroz») y te muestro las mejores opciones del catálogo.';
     setMensajes((anteriores) => {
       const nuevoIdentificador = `${Date.now()}-${siguienteIdentificador++}`;
-      const mensajeRespuesta: Message = {
+      const mensajeUsuario: Message = {
         id: nuevoIdentificador,
+        role: 'user',
+        type: 'text',
+        content: textoUsuario,
+      };
+      const mensajeRespuesta: Message = {
+        id: `${Date.now()}-${siguienteIdentificador++}`,
         role: 'assistant',
         type: 'text',
         content: saludo,
       };
-      return [...anteriores, mensajeRespuesta];
+      return [...anteriores, mensajeUsuario, mensajeRespuesta];
     });
     setValorEntrada('');
   };
@@ -252,7 +259,7 @@ export function useChatbot() {
     // Si el mensaje es un saludo simple, responder localmente sin llamar al backend.
     if (esSaludoSimple(mensaje)) {
       setValorEntrada('');
-      responderSaludoLocal();
+      responderSaludoLocal(mensaje);
       return;
     }
     setValorEntrada('');
@@ -291,5 +298,7 @@ export function useChatbot() {
     handleSend: manejarEnvio,
     handleRetry: manejarReintento,
     handleClear: manejarVaciado,
+    esSaludoSimple,
+    normalizarParaComparar,
   };
 }
