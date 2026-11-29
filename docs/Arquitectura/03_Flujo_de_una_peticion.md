@@ -4,38 +4,57 @@
 
 ## Tabla de enrutamiento del Gateway
 
+Valores por defecto de `backend/gateway/internal/config/config.go` (`cargarPrefijos`). Se pueden sobrescribir con las variables `GATEWAY_*_PREFIXES`.
+
 | Prefijo | Destino |
 |---|---|
-| `/api/v1/auth/*`, `/api/v1/admin/usuarios/*` | Identidad |
-| `/api/v1/productos*`, `/api/v1/admin/productos*` | Catálogo |
-| `/api/v1/scraper/*`, `/health`, `/api/v1/health`, `/swagger` | Control de scraping |
-| `/api/v1/listas*` | Motor de rutas, solo si se configura `RUTAS_URL` |
+| `/api/v1/auth`, `/api/v1/admin/usuarios`, `/api/v1/usuarios/me/direcciones` | Identidad |
+| `/api/v1/productos`, `/api/v1/admin/productos` | Catálogo |
+| `/api/v1/listas`, `/api/v1/rutas` | Motor de rutas y listas |
+| `/api/v1/chat` | IA conversacional |
+| `/api/v1/scraper`, `/swagger` | Control de scraping |
+| `/`, `/health`, `/api/v1/health` (también con `/` final) | Control de scraping |
+| `/_gateway/live`, `/_gateway/ready`, `/_gateway/dependencies` | El propio Gateway |
 
-## Ejemplo 1 — Login
+Estas rutas de salud (`/`, `/health` y `/api/v1/health`, también con `/` final) no son prefijos configurables; están fijas en `rutasSaludScraping` (`backend/gateway/internal/api/pasarela.go`).
+
+## Ejemplo 1 — Login con Google
 
 ```mermaid
 sequenceDiagram
     actor U as Navegador
+    participant GO as Google Identity
     participant G as Gateway
     participant I as Identidad
     participant R as Redis
     participant DB as PostgreSQL (app_identity)
-    U->>G: POST /api/v1/auth/login
+
+    U->>GO: Botón "Continuar con Google"
+    GO-->>U: id_token firmado
+    U->>G: POST /api/v1/auth/google {id_token}
     G->>I: Reenvía con X-Request-ID, sin cabeceras de identidad del cliente
-    I->>R: Contador de intentos fallidos por IP
-    alt Supera 5 intentos en 15 min
+    I->>R: Límite de intentos por IP (LimitarGoogle)
+    alt Supera el límite
         I-->>U: 429
     else Dentro del límite
-        I->>DB: Busca la cuenta y compara bcrypt
-        I-->>U: 200 + Set-Cookie jwt (HttpOnly, SameSite=Lax, 24 h)
+        I->>GO: Obtiene las claves públicas de Google y valida firma, audiencia y emisor del id_token
+        alt Token inválido o correo no verificado
+            I-->>U: 401
+        else Válido
+            I->>DB: Busca por correo y, si no existe, crea la cuenta (rol admin si el correo está en ADMIN_EMAILS)
+            I-->>U: 200 + Set-Cookie jwt (HttpOnly, SameSite=Lax, 24 h)
+        end
     end
 ```
 
-1. El navegador envía `POST /api/v1/auth/login`. En producción entra por el Ingress `miweb-vmatus.dev.censei.cl/api/v1`.
-2. El Gateway asigna un `X-Request-ID`, elimina las cabeceras de identidad del cliente y reenvía la petición a Identidad.
-3. Identidad revisa en Redis el contador de intentos fallidos: máximo 5 por IP cada 15 minutos.
-4. Identidad verifica la contraseña con bcrypt y responde con `Set-Cookie: jwt=…; HttpOnly; SameSite=Lax`, válida 24 h.
-5. El navegador envía la cookie en las siguientes peticiones. Cada servicio la valida por su cuenta: HS256 y `exp` obligatorio.
+1. El frontend usa el botón de Google (`@react-oauth/google`) y obtiene un `id_token`.
+2. Envía `POST /api/v1/auth/google` con `{ "id_token": … }` (`frontend/web/src/features/autenticacion/AuthContext.tsx`, llamada `autenticar('/auth/google', …)`).
+3. Identidad aplica un límite de intentos por IP en Redis.
+4. Identidad valida el token con la librería oficial `idtoken`: firma, audiencia (el client id) y emisor `accounts.google.com`. Exige además `email_verified` (`backend/identidad/internal/services/auth.go`, `LoginGoogle`).
+5. Si el correo no existe, crea la cuenta. Una creación concurrente se resuelve como login.
+6. Responde con la cookie `jwt` (`backend/identidad/internal/api/auth.go`, `emitirSesion`).
+7. Cada servicio valida la cookie por su cuenta (HS256, `exp` obligatorio). El Gateway no la mira.
+8. El login local (`/register` y `/login`) está desactivado salvo `AUTH_LOCAL_HABILITADO=true`.
 
 ## Ejemplo 2 — Consulta de catálogo
 
