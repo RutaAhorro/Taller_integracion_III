@@ -7,6 +7,7 @@ tipados, aplica los filtros sobre los productos de Catálogo y los ordena por
 precio ascendente. No depende de HTTP ni de proveedores.
 """
 
+import math
 import re
 import unicodedata
 
@@ -145,6 +146,7 @@ LONGITUD_MINIMA_PREFIJO = 4
 
 # Incluye dígitos para distinguir variantes como "arroz grado 2" frente a "arroz grado 1".
 PATRON_SEPARADOR_TERMINOS = re.compile(r"[^a-zA-Z0-9ñáéíóúü]+")
+
 # El respaldo desde el mensaje libre descarta números para no rescatar montos como "$2.000" ("000").
 PATRON_SEPARADOR_PALABRAS_RESPALDO = re.compile(r"[^a-zA-Zñáéíóúü]+")
 
@@ -419,34 +421,185 @@ def categoria_mencionada_en_mensaje(categoria: str, mensaje: str) -> bool:
     )
 
 
-def _coincide_por_texto(frase: str, producto: dict, exigir_todos: bool = True) -> bool:
-    """Indica si los términos de la frase calzan por palabra o prefijo con la categoría o el nombre del producto.
+# ===== Normalización de medidas =====
 
-    Con `exigir_todos` se exige que todos calcen; sin el flag, las frases compuestas
-    separadas por conjunción ("frutas y verduras") se evalúan como alternativas: basta con
-    que un grupo calce.
+# Factor de conversión hacia la unidad base entera ("ml" para volumen y "g" para masa),
+# de modo que "1 litro", "1 L", "1Lt" y "1000 ml" se comparen como "1000 ml".
+FACTORES_UNIDADES_MEDIDA: dict[str, tuple[int, str]] = {
+    "l": (1000, "ml"),
+    "lt": (1000, "ml"),
+    "lts": (1000, "ml"),
+    "litro": (1000, "ml"),
+    "litros": (1000, "ml"),
+    "ml": (1, "ml"),
+    "cc": (1, "ml"),
+    "mililitro": (1, "ml"),
+    "mililitros": (1, "ml"),
+    "g": (1, "g"),
+    "gr": (1, "g"),
+    "grs": (1, "g"),
+    "gramo": (1, "g"),
+    "gramos": (1, "g"),
+    "kg": (1000, "g"),
+    "kgs": (1000, "g"),
+    "kilo": (1000, "g"),
+    "kilos": (1000, "g"),
+    "kilogramo": (1000, "g"),
+    "kilogramos": (1000, "g"),
+}
+
+# Solo las unidades escritas completas admiten omitir el número o llevar "un"/"una"/"medio".
+# Las abreviaturas ("l", "g", "ml", "kg", "cc") se excluyen para no confundirlas con letras sueltas.
+UNIDADES_COMPLETAS_MEDIDA = (
+    "kilogramos",
+    "kilogramo",
+    "mililitros",
+    "mililitro",
+    "litros",
+    "litro",
+    "kilos",
+    "kilo",
+    "gramos",
+    "gramo",
+)
+
+CANTIDADES_MODIFICADOR_MEDIDA: dict[str, float] = {
+    "un": 1.0,
+    "una": 1.0,
+    "medio": 0.5,
+}
+CANTIDAD_POR_DEFECTO_UNIDAD_COMPLETA = 1.0
+
+# Tope superior en unidad base (1.000 L = 1.000.000 ml o 1.000 kg = 1.000.000 g).
+# Descarta cantidades imposibles en supermercado y evita desbordar `round()` con float infinito (HTTP 500).
+MAXIMO_CANTIDAD_BASE_MEDIDA = 1_000_000
+
+# Punto como separador de miles en medidas ("1.000", "2.500", "3.785"): parte entera de 1 a 3
+# cifras que no empieza con 0, seguida de punto y exactamente 3 dígitos. Con cero inicial ("0.375") es decimal.
+PATRON_SEPARADOR_MILES_MEDIDA = re.compile(r"^[1-9]\d{0,2}\.\d{3}$")
+
+_UNIDADES_MEDIDA_REGEX = "|".join(sorted(FACTORES_UNIDADES_MEDIDA, key=len, reverse=True))
+_UNIDADES_COMPLETAS_REGEX = "|".join(sorted(UNIDADES_COMPLETAS_MEDIDA, key=len, reverse=True))
+
+# Reconoce número entero/decimal (con '.' o ',') + espacios opcionales + unidad,
+# o modificador opcional ("un"/"una"/"medio") + unidad escrita completa, siempre
+# terminado donde ya no siguen letras para no cortar palabras como "leche" o "grado".
+PATRON_MEDIDA = re.compile(
+    rf"(?<![a-zA-Z0-9ñáéíóúü])(?<!\d[.,])"
+    rf"(?:"
+    rf"(?P<numero>\d+(?:[.,]\d+)?)\s*(?P<unidad_numerica>{_UNIDADES_MEDIDA_REGEX})"
+    rf"|"
+    rf"(?:(?P<modificador>un|una|medio)\s+)?(?P<unidad_completa>{_UNIDADES_COMPLETAS_REGEX})"
+    rf")"
+    rf"(?![a-zA-Zñáéíóúü])",
+    re.IGNORECASE,
+)
+
+
+def interpretar_numero_medida(texto: str) -> float:
+    """
+    Convierte el número textual de una medida a float, distinguiendo miles de decimales.
+
+    Un punto seguido de exactamente 3 dígitos con parte entera de 1 a 3 cifras que no
+    empieza con 0 ("1.000", "2.500", "3.785") se interpreta como separador de miles.
+    Cualquier otro punto o coma ("1.5", "1,5", "0.375") se interpreta como separador decimal.
+    """
+    texto_limpio = texto.strip()
+    if PATRON_SEPARADOR_MILES_MEDIDA.match(texto_limpio):
+        return float(texto_limpio.replace(".", ""))
+    return float(texto_limpio.replace(",", "."))
+
+
+def extraer_medidas(texto_normalizado: str) -> tuple[str, set[str]]:
+    """
+    Extrae expresiones de volumen y masa de un texto normalizado y las convierte a forma canónica.
+
+    Devuelve `(texto_restante, medidas_canonicas)`, con volumen en `"ml"` y masa en `"g"`
+    redondeados a entero (p. ej. `"1000 ml"`, `"500 g"`). Quita las expresiones consumidas
+    (incluyendo "un", "una" y "medio" delante de unidades completas) para que el resto del
+    texto se compare solo por términos de producto. Las cantidades no finitas o mayores a
+    `MAXIMO_CANTIDAD_BASE_MEDIDA` se ignoran sin lanzar excepción.
+    """
+    if not texto_normalizado:
+        return "", set()
+
+    medidas: set[str] = set()
+
+    def _consumir_medida(coincidencia: re.Match[str]) -> str:
+        """Registra la medida en su unidad base (o la ignora si supera el tope) y la reemplaza por espacio."""
+        numero_texto = coincidencia.group("numero")
+        if numero_texto is not None:
+            cantidad = interpretar_numero_medida(numero_texto)
+            unidad_texto = coincidencia.group("unidad_numerica").lower()
+        else:
+            modificador = coincidencia.group("modificador")
+            cantidad = (
+                CANTIDADES_MODIFICADOR_MEDIDA[modificador.lower()]
+                if modificador is not None
+                else CANTIDAD_POR_DEFECTO_UNIDAD_COMPLETA
+            )
+            unidad_texto = coincidencia.group("unidad_completa").lower()
+
+        factor, unidad_base = FACTORES_UNIDADES_MEDIDA[unidad_texto]
+        cantidad_escalada = cantidad * factor
+        if not math.isfinite(cantidad_escalada) or cantidad_escalada > MAXIMO_CANTIDAD_BASE_MEDIDA:
+            return " "
+        cantidad_base = round(cantidad_escalada)
+        medidas.add(f"{cantidad_base} {unidad_base}")
+        return " "
+
+    texto_sin_medidas = PATRON_MEDIDA.sub(_consumir_medida, texto_normalizado)
+    texto_restante = " ".join(texto_sin_medidas.split())
+    return texto_restante, medidas
+
+
+def _coincide_por_texto(frase: str, producto: dict, exigir_todos: bool = True) -> bool:
+    """
+    Indica si la frase calza en medidas normalizadas y términos con la categoría o nombre del producto.
+
+    Si la frase incluye medidas ("1 litro", "medio kilo"), exige que todas aparezcan en las
+    medidas extraídas del nombre o del campo `unidad` del producto. Los términos restantes se
+    comparan por palabra o prefijo; con `exigir_todos=False` las conjunciones actúan como
+    alternativas de categoría ("frutas y verduras").
     """
     frase_normalizada = _normalizar_texto(frase)
     if not frase_normalizada:
         return False
 
-    categoria_tokens = _separar_terminos(_normalizar_texto(producto.get("categoria") or ""))
-    nombre_tokens = _separar_terminos(_normalizar_texto(producto.get("nombre") or ""))
-    objetivos = [*categoria_tokens, *nombre_tokens]
-    if not objetivos:
+    frase_sin_medidas, medidas_frase = extraer_medidas(frase_normalizada)
+    nombre_sin_medidas, medidas_nombre = extraer_medidas(_normalizar_texto(producto.get("nombre") or ""))
+    _unidad_sin_medidas, medidas_unidad = extraer_medidas(_normalizar_texto(producto.get("unidad") or ""))
+    medidas_producto = medidas_nombre | medidas_unidad
+
+    if medidas_frase and not medidas_frase.issubset(medidas_producto):
         return False
 
-    terminos = _separar_terminos(frase_normalizada) or [frase_normalizada]
+    categoria_tokens = _separar_terminos(_normalizar_texto(producto.get("categoria") or ""))
+    # Usar el nombre sin medidas evita que el número de un envase ("1 kg") calce con un grado ("grado 1").
+    nombre_tokens = _separar_terminos(nombre_sin_medidas)
+    objetivos = [*categoria_tokens, *nombre_tokens]
+
     if exigir_todos:
+        terminos = _separar_terminos(frase_sin_medidas)
+        if not terminos:
+            # Si la frase solo pedía una medida ("1 litro", "litro"), basta con que hayan calzado las medidas.
+            return bool(medidas_frase)
+        if not objetivos:
+            return False
         # Todos los términos de la frase deben calzar: "aji verde" exige "aji" y "verde".
         return all(any(_texto_contiene(termino, objetivo) for objetivo in objetivos) for termino in terminos)
+
     # Sin exigir todos, la frase puede ser una categoría compuesta ("frutas y verduras"): al
     # separar por conjunción queda una alternancia de subcategorías, así que basta un grupo.
-    grupos = re.split(r"\b(?:y|o|u)\b", frase_normalizada)
+    grupos = re.split(r"\b(?:y|o|u)\b", frase_sin_medidas)
+    grupos_con_terminos = [grupo_tokens for grupo in grupos if (grupo_tokens := _separar_terminos(grupo))]
+    if not grupos_con_terminos:
+        return bool(medidas_frase)
+    if not objetivos:
+        return False
     return any(
-        all(any(_texto_contiene(termino, objetivo) for objetivo in objetivos) for termino in _separar_terminos(grupo))
-        for grupo in grupos
-        if _separar_terminos(grupo)
+        all(any(_texto_contiene(termino, objetivo) for objetivo in objetivos) for termino in grupo_tokens)
+        for grupo_tokens in grupos_con_terminos
     )
 
 

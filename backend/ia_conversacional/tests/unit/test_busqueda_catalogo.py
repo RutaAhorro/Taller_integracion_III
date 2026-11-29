@@ -1432,6 +1432,46 @@ def test_chat_groq_primario_falla_y_gemini_respalda_con_frase_fija_si_supera_umb
     assert "frase_fija=si" in caplog.text
 
 
+def test_chat_filtra_por_medida_normalizada_en_flujo_completo():
+    """Con 'leche descremada 1 litro', el chat conserva solo la de 1 L y descarta la de 200 ml."""
+    leche_un_litro = _normalizar(_producto("prod-leche-1l", "Leche Blanca Descremada Caja, 1 L", 1000.0, "lacteos"))
+    leche_doscientos_ml = _normalizar(_producto("prod-leche-200ml", "Leche Descremada Caja, 200 ml", 610.0, "lacteos"))
+    repositorio = RepositorioDoble(
+        cache=[],
+        busquedas={"leche": [leche_un_litro, leche_doscientos_ml]},
+    )
+
+    datos = _procesar(
+        repositorio,
+        {"palabras_clave": ["leche descremada 1 litro"]},
+        mensaje="Busco leche descremada 1 litro",
+    )
+
+    assert [producto["id"] for producto in datos["productos_recomendados"]] == ["prod-leche-1l"]
+    assert datos["estado_datos"] == ESTADO_VIGENTE
+
+
+def test_chat_ignora_medida_enorme_en_flujo_completo_sin_error():
+    """Un mensaje con 309 nueves en una medida no lanza OverflowError y responde normalmente con los productos de leche."""
+    leche_un_litro = _normalizar(_producto("prod-leche-1l", "Leche Blanca Descremada Caja, 1 L", 1000.0, "lacteos"))
+    leche_doscientos_ml = _normalizar(_producto("prod-leche-200ml", "Leche Descremada Caja, 200 ml", 610.0, "lacteos"))
+    repositorio = RepositorioDoble(
+        cache=[],
+        busquedas={"leche": [leche_un_litro, leche_doscientos_ml]},
+    )
+    frase_medida_enorme = f"leche {'9' * 309} litros"
+
+    datos = _procesar(
+        repositorio,
+        {"palabras_clave": [frase_medida_enorme]},
+        mensaje=frase_medida_enorme,
+    )
+
+    assert [producto["id"] for producto in datos["productos_recomendados"]] == ["prod-leche-1l", "prod-leche-200ml"]
+    assert datos["estado_datos"] == ESTADO_VIGENTE
+    assert datos["respuesta"] == "Explicación de prueba."
+
+
 # ===== Utilidades =====
 
 
