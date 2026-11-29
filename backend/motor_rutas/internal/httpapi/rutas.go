@@ -3,7 +3,7 @@
 // Recibe una lista del usuario autenticado y un origen opcional (por defecto
 // el centro de Temuco), consulta precios comparables en Catálogo con token
 // interno, filtra ofertas sin precio o sin stock y delega el cálculo puro a
-// internal/optimizacion sin costo de combustible.
+// internal/optimizacion con combustible estimado para vehículo.
 package httpapi
 
 import (
@@ -95,9 +95,42 @@ type solicitudOrigen struct {
 // Los clientes nuevos envían un modo vial explícito; los anteriores conservan
 // lista_id y origen opcional sin geometría.
 type solicitudOptimizar struct {
-	MedioTransporte string           `json:"medio_transporte"`
-	ListaID         string           `json:"lista_id"`
-	Origen          *solicitudOrigen `json:"origen"`
+	MedioTransporte   string                `json:"medio_transporte"`
+	RecorridoEstimado bool                  `json:"recorrido_estimado"`
+	Combustible       *solicitudCombustible `json:"combustible"`
+	ListaID           string                `json:"lista_id"`
+	Origen            *solicitudOrigen      `json:"origen"`
+}
+
+// solicitudCombustible contiene supuestos del usuario, no precios de combustible en vivo.
+type solicitudCombustible struct {
+	RendimientoKmL float64 `json:"rendimiento_km_l"`
+	PrecioLitro    float64 `json:"precio_litro"`
+}
+
+// Valores iniciales editables; no representan un precio vigente de una estación.
+const rendimientoInicialKmL = 12
+const precioInicialLitro = 1300
+const rendimientoMaximoKmL = 100
+const precioMaximoLitro = 10000
+
+// resolverCombustible valida el costo en el límite HTTP y lo aplica solo al vehículo.
+func resolverCombustible(solicitud solicitudOptimizar) (solicitudCombustible, bool) {
+	if solicitud.Combustible != nil {
+		valores := *solicitud.Combustible
+		if solicitud.MedioTransporte != "vehiculo" ||
+			math.IsNaN(valores.RendimientoKmL) || math.IsInf(valores.RendimientoKmL, 0) ||
+			math.IsNaN(valores.PrecioLitro) || math.IsInf(valores.PrecioLitro, 0) ||
+			valores.RendimientoKmL < 1 || valores.RendimientoKmL > rendimientoMaximoKmL ||
+			valores.PrecioLitro < 1 || valores.PrecioLitro > precioMaximoLitro {
+			return solicitudCombustible{}, false
+		}
+		return valores, true
+	}
+	if solicitud.MedioTransporte == "vehiculo" {
+		return solicitudCombustible{RendimientoKmL: rendimientoInicialKmL, PrecioLitro: precioInicialLitro}, true
+	}
+	return solicitudCombustible{}, true
 }
 
 // origenRespuesta informa las coordenadas usadas y si se aplicó el valor por defecto.
@@ -109,10 +142,11 @@ type origenRespuesta struct {
 
 // parametrosRespuesta expone los parámetros efectivos del cálculo MVP.
 type parametrosRespuesta struct {
-	FactorDistancia float64 `json:"factor_distancia"`
-	MaxParadas      int     `json:"max_paradas"`
-	UmbralAhorro    int     `json:"umbral_ahorro"`
-	RadioKm         float64 `json:"radio_km"`
+	FactorDistancia float64              `json:"factor_distancia"`
+	MaxParadas      int                  `json:"max_paradas"`
+	UmbralAhorro    int                  `json:"umbral_ahorro"`
+	RadioKm         float64              `json:"radio_km"`
+	Combustible     solicitudCombustible `json:"combustible"`
 }
 
 // respuestaOptimizar es la salida 200 OK del endpoint (contrato MVP).
@@ -144,6 +178,12 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 		escribirError(respuesta, http.StatusBadRequest, mensajeSolicitudInvalida, "medio_transporte: usa vehiculo, bicicleta o pie")
 		return
 	}
+	combustible, combustibleValido := resolverCombustible(solicitud)
+	if !combustibleValido || (solicitud.RecorridoEstimado && solicitud.MedioTransporte == "") {
+		escribirError(respuesta, http.StatusBadRequest, mensajeSolicitudInvalida, "combustible: usa vehículo, rendimiento entre 1 y 100 km/l y precio entre 1 y 10000 CLP/l")
+		return
+	}
+	recorridoVial := solicitud.MedioTransporte != "" && !solicitud.RecorridoEstimado
 
 	listaIDParseado, errorUUID := uuid.Parse(strings.TrimSpace(solicitud.ListaID))
 	if errorUUID != nil {
@@ -171,7 +211,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 
 	// --- Artículos pendientes de compra --------------------------------------
 	opcionesOpt := resolverOpcionesOptimizacion(manejador.opciones.Optimizacion)
-	if solicitud.MedioTransporte != "" {
+	if recorridoVial {
 		opcionesOpt.MaxParadas = min(opcionesOpt.MaxParadas, maximoParadasViales)
 		if manejador.opciones.Vial == nil {
 			manejador.opciones.Log.Warn("ors_no_configurado", "medio", solicitud.MedioTransporte)
@@ -214,12 +254,14 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 		return
 	}
 
-	// --- Cálculo de la ruta óptima (sin costo de combustible) ----------------
+	// --- El combustible interviene en la comparación, antes de elegir tiendas ---
 	entrada := construirEntradaOptimizacion(origenUsado, articulosPendientes, preciosCatalogo, opcionesOpt)
+	entrada.Parametros.RendimientoKmL = combustible.RendimientoKmL
+	entrada.Parametros.PrecioCombustibleL = combustible.PrecioLitro
 	fuente := "haversine"
 	contextoVial, cancelarVial := context.WithTimeout(peticion.Context(), vial.PlazoCalculo)
 	defer cancelarVial()
-	if solicitud.MedioTransporte != "" {
+	if recorridoVial {
 		var errorVial error
 		entrada.Viales, errorVial = manejador.opciones.Vial.Matriz(contextoVial, solicitud.MedioTransporte, entrada.Origen, entrada.Sucursales)
 		if errorVial != nil || entrada.Viales == nil {
@@ -238,7 +280,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 		manejador.responderErrorCalculo(respuesta, peticion, errorCalculo)
 		return
 	}
-	if solicitud.MedioTransporte != "" {
+	if recorridoVial {
 		if errorTrazado := manejador.opciones.Vial.Trazar(contextoVial, solicitud.MedioTransporte, entrada.Origen, &resultado.Ruta); errorTrazado != nil {
 			manejador.registrarFalloVial("trazado", solicitud.MedioTransporte, errorTrazado)
 			escribirError(respuesta, http.StatusServiceUnavailable, "El servicio de recorridos por calles no está disponible.", "")
@@ -256,6 +298,7 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 			MaxParadas:      opcionesOpt.MaxParadas,
 			UmbralAhorro:    opcionesOpt.UmbralAhorro,
 			RadioKm:         opcionesOpt.RadioKm,
+			Combustible:     combustible,
 		},
 		Ruta:                resultado.Ruta,
 		BaseUnaTienda:       resultado.BaseUnaTienda,

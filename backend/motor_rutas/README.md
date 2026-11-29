@@ -17,10 +17,33 @@ dibujado proceden de Directions; no se modifica la asignación de productos.
 
 La respuesta identifica `fuente_recorrido: "ors_osm"`, el modo, duración en
 segundos y `tramos[].geometrias` como polilíneas 2D de cinco decimales. Son
-estimaciones, sin tráfico en vivo ni costo monetario del traslado. Sin proveedor,
+estimaciones, sin tráfico en vivo. Sin proveedor,
 clave, cuota o geometría válida devuelve 503; sin alternativas conectadas, 422.
 No sustituye silenciosamente las calles por Haversine. El contrato antiguo sin
 modo conserva `fuente_recorrido: "haversine"`.
+
+### Combustible y ahorro (prueba local)
+
+En `vehiculo`, el combustible interviene **antes de elegir la ruta**:
+`kilómetros / rendimiento_km_l × precio_litro`, con ida y regreso y redondeo
+al peso al final. Se admite `combustible: {"rendimiento_km_l": 12,
+"precio_litro": 1300}`; si se omite se usan esos valores de ejemplo, no una
+cotización vigente. Rendimiento aceptado: 1–100 km/l; precio: 1–10000 CLP/l.
+Bicicleta, a pie y solicitudes antiguas sin medio tienen costo cero;
+enviar combustible para otro medio devuelve 400.
+
+`recorrido_estimado: true` permite indicar un medio sin consultar ORS. El frontend
+usa esta opción inicialmente y como respaldo explícito si ORS falla, conservando
+el perfil y los supuestos de combustible; las tiendas recomendadas pueden cambiar.
+En modo vial, el costeo usa Matrix para comparar todas las alternativas con el
+mismo criterio. `ruta.distancia_costeo_km` identifica esa distancia y puede
+diferir de la métrica final de Directions. No se cambia el precio de la ganadora
+después de seleccionarla usando otra distancia.
+
+`base_una_tienda` añade `costo_productos` y `costo_traslado`. `ahorro` compara
+el total recomendado con la mejor tienda única para **los mismos artículos**,
+incluyendo el traslado propio de ambas opciones. Puede ser cero; sin referencia
+es null. No incluye peajes, estacionamiento ni tiempo.
 
 ### Prueba local
 

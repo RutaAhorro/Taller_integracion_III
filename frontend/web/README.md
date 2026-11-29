@@ -21,15 +21,44 @@ Vite se utiliza para desarrollo y compilación.
 
 ## Recomendación de compra por lista
 
+### Ahorro y ubicación actual
+
+El resumen separa productos, combustible y total, y desglosa el ahorro en productos
+y la diferencia de combustible frente a la mejor compra en una sola tienda.
+Los mismos artículos y el traslado de ambas opciones entran en la comparación.
+En **Ajustes de viaje**, vehículo permite editar rendimiento (km/l) y precio
+(CLP/l); **Aplicar combustible** recalcula la selección, no solo el texto.
+Los valores iniciales 12 km/l y 1300 CLP/l son ejemplos editables, no precios en vivo.
+
+**Usar mi ubicación actual** conserva una lectura puntual al pulsar
+(`getCurrentPosition`), con permiso del navegador. No hay seguimiento continuo
+ni recálculo por movimiento. El origen y su precisión siguen visibles en el mapa,
+con **Centrar en origen**, **Ver recorrido completo** y flechas pequeñas sobre
+el trazado por calles. No se guardan coordenadas en el perfil ni en almacenamiento
+local. La geolocalización requiere HTTPS o localhost; en HTTP sigue disponible
+elegir el punto de partida manualmente.
+
+Comprobación manual local (sin publicar):
+1. Abrir una lista con ofertas comparables. Elegir vehículo y cambiar precio/rendimiento.
+   Revisar productos + combustible = total y la referencia usada para el ahorro.
+2. Elegir bicicleta o a pie: el combustible debe ser cero.
+3. Pulsar **Usar mi ubicación actual**: debe pedir una lectura y actualizar el
+   origen, sin observar movimientos posteriores. Comprobar centrado y flechas.
+4. Denegar permiso: debe conservarse el origen anterior.
+   Simular ORS no disponible: debe avisar y ofrecer una estimación, no calles ficticias.
+
+### Flujo de la pantalla
+
 En **Mis listas**, seleccionar una lista y pulsar **Calcular ruta** abre
 `/route?lista=<UUID>`, protegida por sesión. La pantalla consulta
 `POST /api/v1/rutas/optimizar` por Gateway con `lista_id`, el origen opcional y
-la cookie HttpOnly, sin `medio_transporte`: por defecto se muestra la ruta
-estimada, que no depende de ORS. Elegir un medio no consulta nada por sí solo;
+la cookie HttpOnly, el `medio_transporte` seleccionado y `recorrido_estimado: true`:
+por defecto se muestra la ruta estimada, que no depende de ORS. Elegir un medio recalcula sus costos estimados;
 **Ver recorrido por calles** reenvía la solicitud con `medio_transporte`. Cambiar
 el origen vuelve a la ruta estimada. Si Motor responde 5xx (ORS sin configurar,
 sin cuota o sin red) o no hay camino para el medio, la pantalla repite una vez la
-solicitud sin modo y avisa, conservando tiendas, precios y no cubiertos. **Usar mi ubicación actual** solicita
+solicitud con `recorrido_estimado: true` y avisa, conservando perfil y combustible
+pero permitiendo que cambien las tiendas. **Usar mi ubicación actual** solicita
 permiso solo al pulsar; no guarda las coordenadas en el perfil. Se puede volver
 al centro de Temuco. Si se rechaza el permiso o vence la solicitud, se informa
 y se conserva el origen anterior. En móvil se requiere HTTPS; localhost sirve
@@ -57,7 +86,8 @@ recorrido vial (ORS) se solicita bajo demanda al pulsar **Ver recorrido por
 calles**, que además traza geometría por calles y el tiempo estimado del perfil,
 con máximo tres tiendas. Las teselas se cargan desde `tile.openstreetmap.org`, que
 recibe la zona visible y la IP del navegador; la pantalla lo indica junto al
-aviso de ubicación. **No incluye combustible ni costo del tiempo.**
+aviso de ubicación, dentro de **Más información**.
+**Vehículo incluye combustible estimado, no el costo del tiempo.**
 **Ver recorrido en el mapa** y los enlaces de cada parada llevan al mapa integrado.
 También se conserva la ubicación externa en Google Maps sin API key.
 Los artículos `no_cubiertos` se advierten como

@@ -9,7 +9,7 @@
 > de cinco decimales). `factor_distancia` solo aplica al cálculo Haversine.
 > `estimado: true` sigue indicando que tiempos/distancias no son mediciones en
 > vivo. Matrix compara candidatos; una petición Directions obtiene la geometría
-> y métricas finales del orden elegido. Total y ahorro siguen siendo de productos, **sin costo de traslado**.
+> y métricas finales del orden elegido. El combustible de vehículo participa en total y ahorro según la ampliación local siguiente.
 > Sin modo se conserva el contrato estimado siguiente, identificado ahora por
 > `fuente_recorrido: "haversine"`. Perfil inválido: 400; proveedor ausente/fallido:
 > 503; alternativas sin conexión vial: 422. No hay GTFS, transporte público,
@@ -20,7 +20,7 @@
 
 > **Distancias estimadas y recortes del MVP.**
 > - **Sin `medio_transporte`**, se conserva Haversine × `RUTAS_FACTOR_DISTANCIA` (`1.3`), no calles reales. Con modo explícito aplica la ampliación ORS descrita arriba. Toda respuesta lleva `"estimado": true`: tampoco los tiempos ORS son mediciones en vivo.
-> - **Sin costo de combustible en el MVP:** `costo_traslado` es `0`, `total == costo_productos`, no se pide `rendimiento_km_l` y no se consulta CNE.
+> - **Combustible estimado en vehículo:** se aplica la ampliación local siguiente; sin medio, a pie y bicicleta conservan `costo_traslado: 0`. No se consulta CNE.
 > - **Entrada mínima:** solo `lista_id` (sin lista ad-hoc de artículos) y **`origen` opcional**. Si `origen` se omite o es `null`, se usa el **centro de Temuco** (`lat: -38.7359`, `lon: -72.5904`) y la respuesta informa `origen.por_defecto: true`.
 > - **`ruta` es siempre la opción recomendada:** si por el umbral de ahorro (`RUTAS_UMBRAL_AHORRO`, `500` CLP por defecto) gana comprar todo en una sola tienda, `ruta` tiene una sola parada y `ahorro` es `0`.
 > - **Cadenas sin precios (ej. Unimarc) u ofertas sin stock:** se ignoran sin error; los productos sin ninguna oferta vigente salen en `no_cubiertos[]` con `motivo: "sin_oferta_en_radio"`.
@@ -47,8 +47,31 @@ Cookie: jwt=<cookie HttpOnly>
 | --- | --- | --- |
 | `lista_id` | Sí | UUID de una lista perteneciente al usuario de la sesión |
 | `origen` | No | Objeto `{"lat", "lon"}` (`lat` en `[-90, 90]`, `lon` en `[-180, 180]`). Si falta o es `null`, se usa centro de Temuco (`-38.7359, -72.5904`) |
+| `medio_transporte` | No | `vehiculo`, `bicicleta` o `pie`; sin medio conserva el contrato antiguo sin combustible |
+| `recorrido_estimado` | No | `false` por defecto. `true` requiere medio y usa Haversine sin ORS, manteniendo su combustible |
+| `combustible` | No | Solo para vehículo: `{"rendimiento_km_l": 12, "precio_litro": 1300}`. Ambos obligatorios si se envía el objeto. Rangos 1–100 km/l y 1–10000 CLP/l; fuera de rango o con otro medio, 400 |
 
 Cualquier campo extra en el JSON se rechaza con `400`.
+
+### Ampliación de ahorro local (29-11-2026)
+
+Vehículo usa 12 km/l y 1300 CLP/l si se omite `combustible`; son supuestos
+editables, no una cotización vigente. `costo_traslado` es la distancia de ida y
+regreso dividida por el rendimiento, multiplicada por el precio, redondeada al
+peso al terminar. Interviene en la selección de tiendas y en el umbral de ahorro.
+`total = costo_productos + costo_traslado`.
+
+La respuesta añade `parametros.combustible` con los supuestos efectivos (ambos cero
+fuera de vehículo), `ruta.distancia_costeo_km`, y `base_una_tienda.costo_productos`
+y `base_una_tienda.costo_traslado`. La distancia de costeo proviene de Matrix en
+modo vial y de Haversine en modo estimado; puede diferir de Directions, que aporta
+la geometría final sin volver a seleccionar tiendas ni alterar su comparación.
+
+`ahorro = base_una_tienda.total - ruta.total`, para los mismos artículos cubiertos.
+El frontend desglosa el ahorro de productos y la diferencia de combustible;
+pueden ser negativos individualmente. Sin una tienda única comparable el ahorro
+es null, nunca inventado. No incluye peajes, estacionamiento ni tiempo.
+La solicitud antigua sin medio y sus ejemplos siguientes conservan costo cero.
 
 ### Respuesta `200 OK` (ejemplo completo para mocks de frontend)
 

@@ -343,7 +343,7 @@ test("presenta dos paradas, montos confirmados, origen y avisos de estimación y
     "centro de Temuco",
     "retorno al origen",
     "no representan un recorrido por calles",
-    "no incluye combustible",
+    "No incluye estacionamiento",
     "no están incluidos en el total",
     "Quinoa",
   ])
@@ -486,7 +486,10 @@ test("sin base comparativa no presenta ahorro cero y conserva referencias sin no
   const datos = { ...ejemplo, base_una_tienda: null, ahorro: null };
   const html = presentar(datos);
   assert.match(html, /Compra en 2 tiendas/);
-  assert.doesNotMatch(html, /\$0/);
+  assert.doesNotMatch(
+    html,
+    /Ahorro neto frente a una sola tienda<\/h2><p[^>]*>\$0/,
+  );
   // La aclaración del total vale también para rutas parciales y no promete un precio menor.
   assert.match(html, /Puede diferir del total de tu lista/);
   assert.doesNotMatch(html, /siempre|más barat/i);
@@ -551,17 +554,95 @@ const hook = await cargar("../src/features/rutas/useRutaLista.ts", {
   "./rutas-api": api.url,
 });
 const { useRutaLista } = hook.modulo;
+const geometria = await cargar("../src/features/rutas/geometria-ruta.ts");
 
 /** Simula un render y la confirmación de sus efectos como los demás tests de hooks del proyecto. */
-function renderHook(listaID, reiniciar = false, medio, origen) {
+function renderHook(listaID, reiniciar = false, medio, origen, viaje) {
   ciclo.preparar(reiniciar);
-  const estado = useRutaLista(listaID, medio, origen);
+  const estado = useRutaLista(listaID, medio, origen, viaje);
   ciclo.confirmar();
   return estado;
 }
 
 /** Resuelve las promesas pendientes sin esperar relojes o servicios externos. */
 const resolver = () => new Promise((continuar) => setImmediate(continuar));
+
+test("el respaldo estimado conserva perfil y combustible, y recalcula al cambiar el precio", async (prueba) => {
+  const cuerpos = [];
+  prueba.mock.method(globalThis, "fetch", async (_url, opciones) => {
+    const cuerpo = JSON.parse(opciones.body);
+    cuerpos.push(cuerpo);
+    if (!cuerpo.recorrido_estimado)
+      return Response.json({ mensaje: "Sin ORS" }, { status: 503 });
+    return Response.json({ ...ejemplo, no_cubiertos: [] });
+  });
+  const viaje = {
+    medio: "vehiculo",
+    combustible: { rendimiento_km_l: 10, precio_litro: 1500 },
+  };
+  renderHook(LISTA_ID, true, "vehiculo", null, viaje);
+  await resolver();
+  assert.deepEqual(cuerpos, [
+    {
+      lista_id: LISTA_ID,
+      medio_transporte: "vehiculo",
+      combustible: viaje.combustible,
+    },
+    {
+      lista_id: LISTA_ID,
+      medio_transporte: "vehiculo",
+      recorrido_estimado: true,
+      combustible: viaje.combustible,
+    },
+  ]);
+  renderHook(LISTA_ID, false, undefined, null, {
+    ...viaje,
+    combustible: { ...viaje.combustible, precio_litro: 1700 },
+  });
+  await resolver();
+  assert.equal(cuerpos.at(-1).combustible.precio_litro, 1700);
+  assert.equal(cuerpos.at(-1).recorrido_estimado, true);
+  ciclo.desmontar();
+});
+
+test("la presentación separa ahorro en productos, diferencia de combustible y ahorro neto", () => {
+  const datos = structuredClone(ejemplo);
+  datos.medio_transporte = "vehiculo";
+  datos.parametros.combustible = { rendimiento_km_l: 10, precio_litro: 1500 };
+  datos.ruta.costo_productos = 8000;
+  datos.ruta.costo_traslado = 1500;
+  datos.ruta.total = 9500;
+  datos.base_una_tienda.costo_productos = 10000;
+  datos.base_una_tienda.costo_traslado = 1000;
+  datos.base_una_tienda.total = 11000;
+  datos.ahorro = 1500;
+  const html = presentar(datos);
+  assert.match(html, /Ahorro en productos: \$2\.000/);
+  assert.match(html, /Diferencia de combustible: \$-500/);
+  assert.match(html, /Ahorro neto/);
+  assert.match(html, /Total estimado de compra y traslado/);
+  assert.match(html, /\$9\.500/);
+  assert.match(html, /10 km\/l/);
+  assert.match(html, /No es un ahorro garantizado/);
+});
+
+const mapaReal = await cargar("../src/features/rutas/MapaRuta.tsx", {
+  react: import.meta.resolve("react"),
+  "./geometria-ruta": geometria.url,
+});
+
+test("el mapa mantiene el centrado y recorrido sin controles de seguimiento", () => {
+  const datos = { ...ejemplo, fuente_recorrido: "ors_osm" };
+  const html = renderToStaticMarkup(
+    createElement(mapaReal.modulo.MapaRuta, { datos }),
+  );
+  assert.match(html, /Centrar en origen/);
+  assert.match(html, /Ver recorrido completo/);
+  assert.doesNotMatch(
+    html,
+    /Iniciar seguimiento|Detener seguimiento|Desvío detectado/,
+  );
+});
 
 test("el hook no consulta ni optimización ni detalle con selección inválida", async (prueba) => {
   prueba.mock.method(globalThis, "fetch", () =>
@@ -959,6 +1040,49 @@ function renderPagina(reiniciar = false) {
   return html;
 }
 
+test("ubicación actual pide una sola lectura al pulsar y no sigue el movimiento", async (prueba) => {
+  let confirmarUbicacion;
+  let lecturas = 0;
+  const cuerpos = [];
+  prueba.mock.getter(globalThis, "navigator", () => ({
+    geolocation: {
+      getCurrentPosition(confirmar) {
+        lecturas++;
+        confirmarUbicacion = confirmar;
+      },
+      watchPosition() {
+        assert.fail("No debe seguir el movimiento.");
+      },
+    },
+  }));
+  prueba.mock.method(globalThis, "fetch", async (_url, opciones) => {
+    cuerpos.push(JSON.parse(opciones.body));
+    return Response.json({ ...ejemplo, no_cubiertos: [] });
+  });
+  renderPagina(true);
+  await resolver();
+  let html = renderPagina();
+  assert.equal(lecturas, 0);
+  assert.match(html, /Usar mi ubicación actual/);
+  assert.doesNotMatch(html, /Iniciar seguimiento|Detener seguimiento/);
+  botonesPagina
+    .find((boton) => boton.children === "Usar mi ubicación actual")
+    .onClick();
+  renderPagina();
+  assert.equal(lecturas, 1);
+  confirmarUbicacion({
+    coords: { latitude: -38.735, longitude: -72.59, accuracy: 15 },
+  });
+  renderPagina();
+  await resolver();
+  html = renderPagina();
+  assert.deepEqual(cuerpos.at(-1).origen, { lat: -38.735, lon: -72.59 });
+  assert.match(html, /precisión aproximada: 15 m/);
+  renderPagina();
+  assert.equal(lecturas, 1);
+  ciclo.desmontar();
+});
+
 test("con ORS sin configurar, la pantalla real muestra tiendas y precios y el botón vial degrada con aviso", async (prueba) => {
   const cuerpos = [];
   prueba.mock.method(globalThis, "fetch", async (url, opciones) => {
@@ -966,7 +1090,7 @@ test("con ORS sin configurar, la pantalla real muestra tiendas y precios y el bo
     const cuerpo = JSON.parse(opciones.body);
     cuerpos.push(cuerpo);
     // Motor sin RUTAS_ORS_URL: cualquier modo vial responde 503.
-    if (cuerpo.medio_transporte)
+    if (cuerpo.medio_transporte && !cuerpo.recorrido_estimado)
       return Response.json({ mensaje: MENSAJE_SIN_RECORRIDO }, { status: 503 });
     return Response.json({ ...ejemplo, fuente_recorrido: "haversine" });
   });
@@ -975,7 +1099,15 @@ test("con ORS sin configurar, la pantalla real muestra tiendas y precios y el bo
   renderPagina(true);
   await resolver();
   let html = renderPagina();
-  assert.deepEqual(cuerpos, [{ lista_id: LISTA_ID }]);
+  const combustible = { rendimiento_km_l: 12, precio_litro: 1300 };
+  assert.deepEqual(cuerpos, [
+    {
+      lista_id: LISTA_ID,
+      medio_transporte: "vehiculo",
+      recorrido_estimado: true,
+      combustible,
+    },
+  ]);
   for (const tienda of tiendas) assert.ok(html.includes(tienda), tienda);
   assert.match(html, /8\.670/);
 
@@ -988,8 +1120,13 @@ test("con ORS sin configurar, la pantalla real muestra tiendas y precios y el bo
   await resolver();
   html = renderPagina();
   assert.deepEqual(cuerpos.slice(1), [
-    { lista_id: LISTA_ID, medio_transporte: "vehiculo" },
-    { lista_id: LISTA_ID },
+    { lista_id: LISTA_ID, medio_transporte: "vehiculo", combustible },
+    {
+      lista_id: LISTA_ID,
+      medio_transporte: "vehiculo",
+      recorrido_estimado: true,
+      combustible,
+    },
   ]);
   assert.ok(html.includes(hook.modulo.AVISO_RECORRIDO_NO_DISPONIBLE));
   for (const tienda of tiendas) assert.ok(html.includes(tienda), tienda);

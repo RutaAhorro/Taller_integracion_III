@@ -10,6 +10,7 @@ import {
   rutasApi,
   type RespuestaOptimizacion,
   type MedioTransporte,
+  type Combustible,
 } from "./rutas-api";
 
 /** El estado único evita presentar simultáneamente un resultado anterior y un error nuevo. */
@@ -26,7 +27,7 @@ const MENSAJE_SIN_RECORRIDO_VIAL =
   "No hay un recorrido por calles para esta compra y medio de transporte.";
 const ESTADO_HTTP_ERROR_SERVIDOR = 500;
 export const AVISO_RECORRIDO_NO_DISPONIBLE =
-  "No se pudo obtener el recorrido por calles. Se muestra la ruta estimada con las mismas tiendas y precios.";
+  "No se pudo obtener el recorrido por calles. Se recalculó una alternativa con distancias estimadas; las tiendas y el combustible pueden cambiar.";
 
 /**
  * Indica si el fallo pertenece solo al recorrido vial (proveedor caído, sin
@@ -46,8 +47,12 @@ export function useRutaLista(
   listaID: string | null,
   medio?: MedioTransporte,
   origen?: { lat: number; lon: number } | null,
+  viaje?: { medio: MedioTransporte; combustible?: Combustible },
 ) {
-  const firma = JSON.stringify({ listaID, medio, origen });
+  const firma = JSON.stringify({ listaID, medio, origen, viaje });
+  const medioViaje = viaje?.medio;
+  const rendimiento = viaje?.combustible?.rendimiento_km_l;
+  const precioLitro = viaje?.combustible?.precio_litro;
   const [estado, setEstado] = useState<EstadoRuta & { firma?: string }>(
     !listaID
       ? { tipo: "sin_lista" }
@@ -89,12 +94,28 @@ export function useRutaLista(
           // Si no hay nombres confirmados, la vista conserva los identificadores públicos.
         });
     }
-    /** Pide la ruta; sin medio, Motor responde la estimación sin proveedor vial. */
+    /** Separa el perfil de costos del uso explícito del proveedor vial. */
     const pedirRuta = (conMedio: boolean) =>
       rutasApi.optimizar(
         {
           lista_id: listaSeleccionada,
           ...(conMedio && medio ? { medio_transporte: medio } : {}),
+          ...(medioViaje
+            ? {
+                medio_transporte: medioViaje,
+                ...(!conMedio || !medio ? { recorrido_estimado: true } : {}),
+                ...(medioViaje === "vehiculo" &&
+                rendimiento !== undefined &&
+                precioLitro !== undefined
+                  ? {
+                      combustible: {
+                        rendimiento_km_l: rendimiento,
+                        precio_litro: precioLitro,
+                      },
+                    }
+                  : {}),
+              }
+            : {}),
           ...(origen ? { origen } : {}),
         },
         controlador.signal,
@@ -124,7 +145,7 @@ export function useRutaLista(
           publicarError(errorObtenido);
           return;
         }
-        // Un único reintento sin medio: conserva tiendas, precios y no cubiertos.
+        // Un único reintento estimado: conserva el perfil de costos, no garantiza las mismas tiendas.
         pedirRuta(false)
           .then((datos) =>
             publicarResultado(datos, AVISO_RECORRIDO_NO_DISPONIBLE),
@@ -132,7 +153,16 @@ export function useRutaLista(
           .catch(publicarError);
       });
     return () => controlador.abort();
-  }, [listaID, revision, medio, origen, firma]);
+  }, [
+    listaID,
+    revision,
+    medio,
+    origen,
+    firma,
+    medioViaje,
+    rendimiento,
+    precioLitro,
+  ]);
 
   return {
     // No mostrar un resultado del perfil/origen anterior mientras se confirma el efecto.

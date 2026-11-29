@@ -6,11 +6,16 @@ const URL_API = (import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
 /** Perfiles viales admitidos; sin alias de scooter ni transporte público. */
 export type MedioTransporte = "vehiculo" | "bicicleta" | "pie";
 
+/** Supuestos editables en CLP/l y km/l, no una cotización en vivo. */
+export type Combustible = { rendimiento_km_l: number; precio_litro: number };
+
 /** El origen se omite normalmente para que Motor aplique su valor por defecto. */
 export type SolicitudOptimizacion = {
   lista_id: string;
   origen?: { lat: number; lon: number } | null;
   medio_transporte?: MedioTransporte;
+  recorrido_estimado?: boolean;
+  combustible?: Combustible;
 };
 
 /** Conserva la identidad de la lista y la oferta equivalente elegida por Motor. */
@@ -44,13 +49,14 @@ export type TramoRuta = {
   geometrias?: string[];
 };
 
-/** Total confirmado para los artículos cubiertos, sin combustible en este MVP. */
+/** Costos estimados para los artículos cubiertos, con retorno al origen. */
 export type RutaCalculada = {
   paradas: ParadaRuta[];
   tramos: TramoRuta[];
   distancia_km: number;
   costo_productos: number;
   costo_traslado: number;
+  distancia_costeo_km?: number;
   total: number;
   duracion_segundos?: number;
 };
@@ -61,6 +67,8 @@ export type BaseUnaTienda = {
   nombre: string;
   cadena?: string;
   total: number;
+  costo_productos?: number;
+  costo_traslado?: number;
 };
 
 /**
@@ -79,7 +87,7 @@ export type ArticuloNoCubierto = {
   motivo: MotivoNoCubierto;
 };
 
-/** Respuesta vigente; no incluye los parámetros históricos de combustible. */
+/** La referencia compara los mismos artículos e incluye su propio traslado. */
 export type RespuestaOptimizacion = {
   fuente_recorrido?: "ors_osm" | "haversine";
   medio_transporte?: MedioTransporte;
@@ -90,6 +98,7 @@ export type RespuestaOptimizacion = {
     max_paradas: number;
     umbral_ahorro: number;
     radio_km: number;
+    combustible?: Combustible;
   };
   ruta: RutaCalculada;
   base_una_tienda: BaseUnaTienda | null;

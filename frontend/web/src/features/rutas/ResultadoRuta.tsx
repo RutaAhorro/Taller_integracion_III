@@ -365,13 +365,19 @@ export function ResultadoRuta({
           <p className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">
             <Check className="size-3" aria-hidden="true" /> Tu compra organizada
           </p>
-          <h2 className="text-sm font-medium">Total de productos incluidos</h2>
+          <h2 className="text-sm font-medium">
+            Total estimado de compra y traslado
+          </h2>
           <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight">
             {formatPrice(ruta.total)}
           </p>
           <p className="mt-3 text-xs">
             {cantidadEnvases} {cantidadEnvases === 1 ? "envase" : "envases"} ·
-            Solo productos cubiertos · sin traslado
+            Solo productos cubiertos · incluye traslado estimado
+          </p>
+          <p className="mt-2 text-sm">
+            Productos: {formatPrice(ruta.costo_productos)} · Combustible:{" "}
+            {formatPrice(ruta.costo_traslado)}
           </p>
           {/* Motor suma solo artículos pendientes y cubiertos con el precio de la tienda asignada;
               la lista suma todos sus artículos con el precio guardado, por eso pueden diferir. */}
@@ -386,13 +392,30 @@ export function ResultadoRuta({
             <TrendingDown className="size-4" aria-hidden="true" />
           </span>
           <h2 className="text-sm text-muted-foreground">
-            Ahorro frente a una sola tienda
+            Ahorro neto frente a una sola tienda
           </h2>
           <p className="mt-2 text-xl font-bold tabular-nums tracking-tight sm:text-2xl">
             {base !== null && ahorro !== null
               ? formatPrice(ahorro)
               : `Compra en ${ruta.paradas.length} ${ruta.paradas.length === 1 ? "tienda" : "tiendas"}`}
           </p>
+          {base?.costo_productos !== undefined &&
+            base.costo_traslado !== undefined && (
+              <div className="mt-2 space-y-1 text-xs">
+                <p>
+                  Ahorro en productos:{" "}
+                  {formatPrice(base.costo_productos - ruta.costo_productos)}
+                </p>
+                <p>
+                  Diferencia de combustible:{" "}
+                  {formatPrice(base.costo_traslado - ruta.costo_traslado)}
+                </p>
+                <p>
+                  Ambos recorridos incluyen ida y regreso. Un valor negativo
+                  indica un gasto adicional.
+                </p>
+              </div>
+            )}
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {base !== null && ahorro !== null
               ? `Comparado con ${base.cadena || base.nombre}: ${formatPrice(base.total)} para los mismos artículos cubiertos.`
@@ -430,7 +453,6 @@ export function ResultadoRuta({
           </p>
         </div>
       </section>
-
 
       <section aria-label="Paradas recomendadas" className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -511,7 +533,12 @@ export function ResultadoRuta({
               {vial
                 ? "Recorrido por calles según OpenStreetMap y el medio elegido; tiempos estimados, sin tráfico en vivo. "
                 : "Distancias estimadas; no representan un recorrido por calles. "}
-              El total no incluye combustible ni otros gastos de traslado.
+              {datos.medio_transporte === "vehiculo"
+                ? `Combustible estimado con ${datos.parametros.combustible?.rendimiento_km_l} km/l y ${formatPrice(datos.parametros.combustible?.precio_litro ?? 0)}/l. Distancia de costeo: ${ruta.distancia_costeo_km ?? ruta.distancia_km} km (matriz de distancias o estimación); puede diferir del trazado final. `
+                : "Sin gasto de combustible para este medio. "}
+              No incluye estacionamiento, peajes ni costo del tiempo. No es un
+              ahorro garantizado; se comparan precios disponibles de los mismos
+              artículos cubiertos.
             </span>
           </p>
           <details className="group border-t border-border/70 pt-2">
@@ -537,8 +564,8 @@ export function ResultadoRuta({
               </p>
               <p>
                 Recomendación entre {datos.candidatas_evaluadas} sucursales
-                evaluadas, no entre todas las tiendas existentes. Los precios y el
-                stock pueden cambiar; recalcula si modificas la lista.
+                evaluadas, no entre todas las tiendas existentes. Los precios y
+                el stock pueden cambiar; recalcula si modificas la lista.
               </p>
             </div>
           </details>

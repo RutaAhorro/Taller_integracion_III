@@ -106,10 +106,12 @@ func Calcular(entrada Entrada) (Resultado, error) {
 	if base != nil {
 		sucursalBase := base.alternativa.Sucursales[0]
 		resultado.BaseUnaTienda = &BaseUnaTienda{
-			SucursalID: sucursalBase.ID,
-			Nombre:     sucursalBase.Nombre,
-			Cadena:     sucursalBase.Cadena,
-			Total:      pesos(base.total),
+			SucursalID:     sucursalBase.ID,
+			Nombre:         sucursalBase.Nombre,
+			Cadena:         sucursalBase.Cadena,
+			CostoProductos: base.alternativa.CostoProductos,
+			CostoTraslado:  pesos(base.traslado),
+			Total:          pesos(base.total),
 		}
 		ahorro := pesos(base.total) - resultado.Ruta.Total // 0 si la elegida es la base
 		resultado.Ahorro = &ahorro
@@ -140,12 +142,13 @@ func compararEvaluadas(primera, segunda evaluada) int {
 // montos y distancias se redondean solo aquí, al final.
 func construirRuta(elegida evaluada) Ruta {
 	ruta := Ruta{
-		Paradas:        []Parada{},
-		Tramos:         []Tramo{},
-		DistanciaKm:    kilometros(elegida.recorrido.DistanciaKm),
-		CostoProductos: elegida.alternativa.CostoProductos,
-		CostoTraslado:  pesos(elegida.traslado),
-		Total:          pesos(elegida.total),
+		Paradas:           []Parada{},
+		Tramos:            []Tramo{},
+		DistanciaKm:       kilometros(elegida.recorrido.DistanciaKm),
+		CostoProductos:    elegida.alternativa.CostoProductos,
+		CostoTraslado:     pesos(elegida.traslado),
+		DistanciaCosteoKm: kilometros(elegida.recorrido.DistanciaKm),
+		Total:             pesos(elegida.total),
 	}
 	anterior := ExtremoTramo{} // el origen
 	for indice, sucursal := range elegida.recorrido.Orden {
