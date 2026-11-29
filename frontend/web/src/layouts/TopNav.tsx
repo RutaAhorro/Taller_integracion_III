@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Link, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/app/routes'
 import { useAuth } from '@/features/autenticacion/useAuth'
+import { useCart } from '@/features/catalogo/CartContext'
 
 type PropiedadesNavegacionSuperior = {
     query: string
@@ -21,6 +22,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
     const botonMenuUsuarioRef = useRef<HTMLButtonElement | null>(null);
     const navegar = useNavigate();
     const { logout, isLoggingOut } = useAuth();
+    const { totalItems, totalPrice, setIsCartOpen } = useCart();
 
     useEffect(() => {
         setConsultaLocal(query || '');
@@ -117,6 +119,26 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                 </Link>
 
                 <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="relative h-10 w-10 rounded-full border border-border bg-background shadow-sm hover:bg-accent transition-colors md:h-11 md:w-auto md:gap-2 md:rounded-full md:px-3"
+                        onClick={() => setIsCartOpen(true)}
+                        aria-label="Ver carrito"
+                        title="Ver carrito"
+                    >
+                        <ShoppingBasket className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        {totalItems > 0 && (
+                            <span className="absolute -right-2 -top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm ring-2 ring-background">
+                                {totalItems}
+                            </span>
+                        )}
+                        {totalItems > 0 && totalPrice !== null && (
+                            <span className="hidden md:inline text-xs font-bold leading-none">
+                                ${totalPrice.toLocaleString("es-CL")}
+                            </span>
+                        )}
+                    </Button>
                     <div
                         className="hidden h-12 items-center gap-2 rounded-full border border-border px-4 md:flex"
                     >

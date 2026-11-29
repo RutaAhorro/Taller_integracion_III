@@ -202,8 +202,7 @@ export default function ProductDetail() {
                 onClick={() => addToCart(producto)}
               >
                 <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="hidden sm:inline">Añadir a la lista</span>
-                <span className="sm:hidden">Añadir a lista</span>
+                <span>Agregar al carrito</span>
               </Button>
             </div>
           </div>

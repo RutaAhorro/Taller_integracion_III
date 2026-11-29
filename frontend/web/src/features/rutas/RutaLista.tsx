@@ -235,12 +235,28 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
+  /** Resumen del origen actual para el encabezado del panel de ajustes. */
+  const origenResumen =
+    origen
+      ? origenManual
+        ? "Punto elegido en el mapa"
+        : "Ubicación indicada desde este navegador"
+      : "Centro de Temuco (por defecto)";
+  /** Muestra el medio usado en la ruta o el estado estimado cuando no hay recorrido vial. */
+  const modoResumen =
+    estado.tipo === "resultado" &&
+    estado.datos.fuente_recorrido === "ors_osm" &&
+    estado.datos.medio_transporte !== undefined
+      ? OPCIONES_TRANSPORTE.find(
+          (opcion) => opcion.valor === estado.datos.medio_transporte,
+        )?.etiqueta ?? "Medio de transporte"
+      : "Estimado";
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col overflow-hidden px-4 py-6 md:px-6">
         <div className="min-h-0 flex-1 overflow-y-auto pb-2 pr-1 -mr-1 scrollbar-hide">
           <div className="mx-auto w-full max-w-5xl space-y-6 p-4 pb-24 md:px-8 md:pt-8 md:pb-16">
-            <header className="relative isolate overflow-hidden rounded-xl border-2 border-border bg-primary px-6 py-6 text-primary-foreground shadow-[8px_8px_0px_var(--color-border)] sm:px-8 sm:py-7">
+            <header className="relative isolate overflow-hidden rounded-xl border-2 border-border bg-primary px-6 py-3 text-primary-foreground shadow-[8px_8px_0px_var(--color-border)] sm:px-8 md:py-4">
               <div
                 className="absolute inset-0 -z-20 bg-[url('/images/dashboard-seamless.jpg')] bg-cover bg-center opacity-25"
                 aria-hidden="true"
@@ -263,15 +279,10 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                 <span className="inline-flex rounded-full border border-primary-foreground/30 bg-primary-foreground/10 px-3 py-1 text-xs font-bold">
                   Tu lista, tienda por tienda
                 </span>
-                <h1 className="font-display text-3xl font-extrabold text-balance sm:text-4xl">
+                <h1 className="font-display text-xl font-extrabold text-balance sm:text-2xl">
                   Ruta recomendada
                 </h1>
-                <p className="max-w-xl text-sm leading-relaxed text-primary-foreground/90">
-                  Descubre dónde comprar los artículos pendientes y cómo se
-                  reparte tu compra. La recomendación usa los precios y
-                  sucursales disponibles al calcular.
-                </p>
-                <div className="flex flex-wrap items-center gap-4 border-t border-primary-foreground/30 pt-4">
+                <div className="flex flex-wrap items-center gap-4">
                   <Link
                     className="font-semibold underline underline-offset-4"
                     to={
@@ -295,10 +306,16 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
               </div>
             </header>
             {seleccionValida && (
-              <section
-                aria-labelledby="medio-transporte-titulo"
-                className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
-              >
+              <details className="space-y-3 rounded-xl border border-border bg-card px-4 py-2.5">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 truncate">
+                    Ajustes de viaje · Origen: {origenResumen} · Modo:{" "}
+                    {modoResumen}
+                  </span>
+                  <span className="shrink-0 rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                    Cambiar
+                  </span>
+                </summary>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2
@@ -437,7 +454,7 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                     </p>
                   )}
                 </div>
-              </section>
+              </details>
             )}
             <EstadoRecomendacion
               estado={estado}
@@ -445,11 +462,12 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
               recalcular={recalcular}
             />
             {estado.tipo === "resultado" &&
-              estado.datos.fuente_recorrido === "ors_osm" && (
+              estado.datos.ruta.paradas.length > 0 && (
                 <MapaRuta
                   datos={estado.datos}
                   origenManual={origenManual}
                   precisionMetros={origen ? precisionUbicacion : null}
+                  onPedirRecorridoVial={verRecorridoPorCalles}
                 />
               )}
           </div>

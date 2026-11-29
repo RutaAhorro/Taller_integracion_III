@@ -113,7 +113,7 @@ export function ProductCard({ product, marketName, marketLogo, onAdd }: Propieda
         <Button
           size="icon"
           className="h-9 w-9 shrink-0 rounded-full border-2 border-border bg-brand text-white shadow-[2px_2px_0px_var(--color-border)] hover:bg-brand-dark"
-          aria-label={`Añadir ${product.name} a la lista`}
+          aria-label={`Agregar ${product.name} al carrito`}
           onClick={(evento) => {
             evento.preventDefault()
             onAdd?.(product)

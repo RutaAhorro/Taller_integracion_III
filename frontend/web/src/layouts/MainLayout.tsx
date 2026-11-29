@@ -8,8 +8,6 @@ import BottomNav from "@/layouts/BottomNav";
 import { useCatalog } from "@/features/catalogo/useCatalog";
 import { obtenerCategorias } from "@/features/catalogo/products-api";
 import type { UiSupermarket } from "@/features/catalogo/tipos";
-import { ShoppingBasket } from "lucide-react";
-import { useCart } from "@/features/catalogo/CartContext";
 type TipoContextoDiseno = {
   query: string;
   activeMarket: string | null;
@@ -108,7 +106,6 @@ export function MainLayout() {
     setConsulta("");
     setCategoria(valor);
   }, []);
-  const { totalItems, totalPrice, isCartOpen, setIsCartOpen } = useCart();
   const pestanaActiva = pathname.startsWith("/chat")
     ? "chat"
     : pathname.startsWith("/listas")
@@ -183,33 +180,6 @@ export function MainLayout() {
           }
         />
       </div>
-
-      {!isCartOpen && (
-        <button
-          onClick={() => setIsCartOpen(true)}
-          className={`fixed ${pathname.startsWith("/chat") ? "bottom-[calc(11.25rem+env(safe-area-inset-bottom,0px))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"} right-4 z-50 flex items-center gap-2.5 rounded-full border border-primary-foreground/20 bg-primary px-4 py-2.5 text-primary-foreground shadow-[0_8px_30px_rgb(0,0,0,0.12)] transition-all hover:-translate-y-1 hover:shadow-[0_8px_30px_rgb(0,0,0,0.2)] active:scale-95 md:bottom-6`}
-          aria-label="Ver carrito"
-        >
-          <div className="relative flex items-center justify-center">
-            <ShoppingBasket className="h-5 w-5" />
-            <span className="absolute -right-2 -top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm ring-2 ring-background">
-              {totalItems}
-            </span>
-          </div>
-          <div className="ml-0.5 flex flex-col text-left">
-            <span className="text-[9px] font-medium leading-none opacity-90">
-              Ver Carrito
-            </span>
-            <span className="mt-0.5 text-xs font-bold leading-tight">
-              {totalItems === 0
-                ? "Revisar carrito"
-                : totalPrice === null
-                  ? "Sin total vigente"
-                  : `$${totalPrice.toLocaleString("es-CL")}`}
-            </span>
-          </div>
-        </button>
-      )}
 
       <div className="md:hidden">
         <BottomNav active={pestanaActiva} />

@@ -558,17 +558,28 @@ const urlBoton = modulo(`
     return createElement("button", propiedades, hijos);
   }
 `);
+const urlNavegacion = modulo(`
+  import { createElement } from ${JSON.stringify(import.meta.resolve("react"))};
+  export function Link({ children, ...propiedades }) { return createElement("a", propiedades, children); }
+  export function useNavigate() { return () => {}; }
+`);
 const vistaCarrito = await cargar("../src/features/catalogo/CartSidebar.tsx", {
   react: import.meta.resolve("react"),
   "lucide-react": import.meta.resolve("lucide-react"),
+  "react-router-dom": urlNavegacion,
   "@/components/ui/button": urlBoton,
   "@/features/catalogo/CartContext": urlCarritoSidebar,
   "@/features/catalogo/formatters": utilidadesFormato.url,
-  "./GuardarCarrito": modulo('export const GuardarCarrito = () => null;'),
+  "@/features/autenticacion/useAuth": urlEstado,
+  "./GuardarCarrito": modulo(`
+    export const ErrorGuardado = () => null;
+    export const GuardarCarrito = () => null;
+  `),
   "./SincronizacionCarrito": modulo(
     'export const SincronizacionCarrito = () => null;',
   ),
   "@/features/listas/listas-api": listas.url,
+  "@/app/routes": modulo('export const ROUTES = { LOGIN: "/login", LISTAS: "/listas", RUTA: "/route" };'),
 });
 
 test("calcularTotalCarrito rechaza precios inválidos y suma precios vigentes", () => {
@@ -607,4 +618,157 @@ test("el panel del carrito oculta el precio cero y el total no vigente", () => {
   assert.match(contenido, /Sin total vigente/);
   assert.doesNotMatch(contenido, /\$0/);
   estadoCarritoPrueba.valor = null;
+});
+
+test("el carrito ofrece calcular la ruta directa y guardar en una lista", () => {
+  estadoCarritoPrueba.valor = {
+    isCartOpen: true,
+    setIsCartOpen() {},
+    items: [{ product: { ...producto, price: 1000 }, quantity: 2 }],
+    updateQuantity() {},
+    totalPrice: 2000,
+    guardado: {
+      bloqueado: false,
+      abrir() {},
+      pendiente: false,
+      calculandoRuta: false,
+    },
+  };
+  const contenido = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(vistaCarrito.modulo.CartSidebar),
+    ),
+  );
+  assert.match(contenido, /Calcular ruta/);
+  assert.match(contenido, /Guardar en una lista/);
+});
+
+// ===== Comportamiento de calcularRutaDirecta con el coordinador real =====
+
+const moduloGuardarCarrito = await cargar("../src/features/catalogo/useGuardarCarrito.ts", {
+  react: import.meta.resolve("react"),
+  "@/features/listas/listas-api": listas.url,
+  "./carrito-api": api.url,
+});
+
+/** Renderiza el hook real dentro de un componente y conserva su retorno para invocar acciones. */
+function renderizarGuardado(persistencia) {
+  const capturas = { guardado: null };
+  function Componente() {
+    capturas.guardado = moduloGuardarCarrito.modulo.useGuardarCarrito(
+      "cuenta",
+      persistencia,
+    );
+    return null;
+  }
+  renderToStaticMarkup(createElement(Componente));
+  return capturas.guardado;
+}
+
+test("calcularRutaDirecta crea la lista rápida, confirma y retorna el recibo de la lista", async () => {
+  const original = globalThis.fetch;
+  const llamadas = [];
+  const ID_LISTA_RAPIDA = "11111111-1111-1111-1111-111111111111";
+  const ID_LISTA_CONFIRMADA = "22222222-2222-2222-2222-222222222222";
+  globalThis.fetch = async (url, opciones) => {
+    llamadas.push({ url, opciones });
+    return new Response(
+      JSON.stringify({
+        id: ID_LISTA_RAPIDA,
+        nombre: "Compra rápida",
+        estado: "activa",
+        total_articulos: 1,
+        creada_el: "",
+        actualizada_el: "",
+      }),
+      { status: 201 },
+    );
+  };
+  const persistenciaPrueba = {
+    estado: {
+      intento: null,
+      listo: true,
+      conflicto: null,
+      items: [{ product: producto, quantity: 2 }],
+    },
+    almacen: {
+      confirmar: async () => ({ lista_id: ID_LISTA_CONFIRMADA, aplicado: true }),
+    },
+  };
+  try {
+    const guardado = renderizarGuardado(persistenciaPrueba);
+    const listaId = await guardado.calcularRutaDirecta();
+    assert.equal(listaId, ID_LISTA_CONFIRMADA);
+    assert.equal(llamadas.length, 1);
+    assert.equal(llamadas[0].url, "/api/v1/listas");
+    assert.equal(llamadas[0].opciones.method, "POST");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("calcularRutaDirecta no crea listas huérfanas ante envío pendiente o conflicto", async () => {
+  const original = globalThis.fetch;
+  let escrituras = 0;
+  globalThis.fetch = async () => {
+    escrituras += 1;
+    return new Response(JSON.stringify({}), { status: 201 });
+  };
+  const casosBloqueados = [
+    {
+      nombre: "envío pendiente",
+      estado: {
+        intento: { clave: "envio-pendiente", lista_id: ID_LISTA, version: 3 },
+        listo: true,
+        conflicto: null,
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "conflicto de sincronización",
+      estado: {
+        intento: null,
+        listo: true,
+        conflicto: { version: 5 },
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "no listo",
+      estado: {
+        intento: null,
+        listo: false,
+        conflicto: null,
+        items: [{ product: producto, quantity: 2 }],
+      },
+    },
+    {
+      nombre: "sin items",
+      estado: {
+        intento: null,
+        listo: true,
+        conflicto: null,
+        items: [],
+      },
+    },
+  ];
+  try {
+    for (const caso of casosBloqueados) {
+      escrituras = 0;
+      const persistenciaPrueba = {
+        estado: caso.estado,
+        almacen: {
+          confirmar: async () => ({ lista_id: ID_LISTA, aplicado: true }),
+        },
+      };
+      const guardado = renderizarGuardado(persistenciaPrueba);
+      const listaId = await guardado.calcularRutaDirecta();
+      assert.equal(listaId, null);
+      assert.equal(escrituras, 0);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
 });

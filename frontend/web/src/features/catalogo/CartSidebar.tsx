@@ -1,12 +1,15 @@
 // Permite revisar el borrador persistente y confirmar su conversión en artículos de una lista.
-import { X, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { X, Minus, Plus, ShoppingBag, Trash2, MapPin } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/features/autenticacion/useAuth";
 import { useCart } from "@/features/catalogo/CartContext";
 import { formatPrice, tienePrecioVigente } from "@/features/catalogo/formatters";
-import { GuardarCarrito } from "./GuardarCarrito";
+import { ErrorGuardado, GuardarCarrito } from "./GuardarCarrito";
 import { SincronizacionCarrito } from "./SincronizacionCarrito";
 import { MAXIMO_ENVASES_ARTICULO } from "@/features/listas/listas-api";
+import { ROUTES } from "@/app/routes";
 
 /** Muestra el carrito, su sincronización y su confirmación en una lista real. */
 export function CartSidebar() {
@@ -19,6 +22,8 @@ export function CartSidebar() {
     guardado,
   } = useCart();
   const panel = useRef<HTMLElement>(null);
+  const navegar = useNavigate();
+  const { user } = useAuth();
 
   // Devuelve el foco al disparador y mantiene el teclado dentro del diálogo.
   useEffect(() => {
@@ -51,19 +56,32 @@ export function CartSidebar() {
     };
   }, [isCartOpen, setIsCartOpen]);
 
+  /** Envía el borrador a una compra rápida o deriva a inicio de sesión sin perder el carrito. */
+  async function manejarCalcularRuta() {
+    if (!user) {
+      setIsCartOpen(false);
+      navegar(ROUTES.LOGIN);
+      return;
+    }
+    const listaId = await guardado.calcularRutaDirecta();
+    if (!listaId) return;
+    setIsCartOpen(false);
+    navegar(`${ROUTES.RUTA}?lista=${encodeURIComponent(listaId)}`);
+  }
+
   if (!isCartOpen) return null;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm transition-opacity"
         onClick={() => setIsCartOpen(false)}
         aria-hidden="true"
       />
 
       <aside
         ref={panel}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-border bg-card shadow-2xl duration-300 animate-in slide-in-from-right"
+        className="fixed inset-y-0 right-0 z-[70] flex w-full max-w-sm flex-col border-l border-border bg-card shadow-2xl duration-300 animate-in slide-in-from-right"
         role="dialog"
         aria-modal="true"
         aria-label="Carrito de compras"
@@ -89,6 +107,15 @@ export function CartSidebar() {
             <div className="flex flex-col items-center justify-center gap-3 py-8 text-center text-muted-foreground">
               <ShoppingBag className="h-12 w-12 opacity-20" />
               <p>Tu carrito está vacío.</p>
+              {!user && (
+                <Link
+                  to={ROUTES.LOGIN}
+                  onClick={() => setIsCartOpen(false)}
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground"
+                >
+                  Iniciar sesión
+                </Link>
+              )}
               <p className="text-sm">
                 ¡Añade productos para empezar a ahorrar!
               </p>
@@ -175,8 +202,13 @@ export function CartSidebar() {
           <GuardarCarrito />
         </div>
 
-        {items.length > 0 && (
+        {items.length > 0 && !guardado.abierto && (
           <div className="border-t border-border bg-secondary/30 p-5">
+            {guardado.error ? (
+              <div className="mb-3">
+                <ErrorGuardado error={guardado.error} />
+              </div>
+            ) : null}
             <div className="mb-4 flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">
                 Referencia del catálogo
@@ -188,13 +220,23 @@ export function CartSidebar() {
               </span>
             </div>
             <p className="mb-3 text-xs text-muted-foreground">
-              Los precios pueden estar vencidos. Revisa el estado de
-              sincronización antes de cerrar; el carrito guardado se recupera al
-              iniciar sesión.
+              Los precios pueden estar vencidos; revisa la sincronización.
             </p>
             <Button
-              onClick={guardado.abrir}
+              onClick={() => void manejarCalcularRuta()}
+              disabled={guardado.calculandoRuta || guardado.bloqueado}
               className="w-full text-base h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              <MapPin className="h-5 w-5" />
+              {guardado.calculandoRuta
+                ? "Calculando ruta..."
+                : "Calcular ruta"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={guardado.abrir}
+              disabled={guardado.ocupado}
+              className="mt-2 w-full text-base h-12 rounded-xl"
             >
               {guardado.pendiente
                 ? "Resolver guardado pendiente"

@@ -70,6 +70,16 @@ function esDestinoValido(lista: Lista): boolean {
   );
 }
 
+/** Genera el nombre de la lista de compra rápida con la fecha y hora actuales. */
+function nombreCompraRapida(): string {
+  const fecha = new Date();
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const horas = String(fecha.getHours()).padStart(2, "0");
+  const minutos = String(fecha.getMinutes()).padStart(2, "0");
+  return `Compra rápida ${dia}/${mes} ${horas}:${minutos}`;
+}
+
 /** Mantiene el flujo durante la navegación; la cuenta propietaria lo desmonta al cambiar de usuario. */
 export function useGuardarCarrito(
   usuarioID: string | undefined,
@@ -83,6 +93,7 @@ export function useGuardarCarrito(
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [errorCarga, setErrorCarga] = useState<Error | null>(null);
+  const [calculandoRuta, setCalculandoRuta] = useState(false);
   const [resultado, setResultado] = useState<{ id: string } | null>(null);
   const pendiente = persistencia.estado.intento !== null;
   const [creacionIncierta, setCreacionIncierta] = useState(false);
@@ -117,7 +128,15 @@ export function useGuardarCarrito(
           throw new Error(
             "El servicio devolvió destinos inválidos. Recarga las listas.",
           );
-        if (!controlador.signal.aborted) setListas(recibidas);
+        if (!controlador.signal.aborted) {
+          setListas(recibidas);
+          // Sólo auto-selecciona cuando hay un destino único; con varias activas el usuario elige.
+          const activas = recibidas.filter(
+            (lista) => lista.estado === "activa",
+          );
+          if (activas.length === 1)
+            setDestino((actual) => actual || activas[0].id);
+        }
       })
       .catch((errorObtenido: unknown) => {
         if (!controlador.signal.aborted)
@@ -190,6 +209,50 @@ export function useGuardarCarrito(
     }
   }
 
+  /** Guarda el borrador en una lista de compra rápida y confirma el envío preparado. */
+  async function calcularRutaDirecta(): Promise<string | null> {
+    // Evita crear una lista huérfana vacía ante envío pendiente, conflicto o carrito sin productos.
+    if (
+      enCurso.current ||
+      !usuarioID ||
+      pendiente ||
+      !persistencia.estado.listo ||
+      !!persistencia.estado.conflicto ||
+      persistencia.estado.items.length === 0
+    )
+      return null;
+    enCurso.current = true;
+    setOcupado(true);
+    setCalculandoRuta(true);
+    setError(null);
+    try {
+      const listaRapida = await listasApi.crear(
+        nombreCompraRapida(),
+        AbortSignal.timeout(TIEMPO_ESPERA_ESCRITURA_MS),
+      );
+      if (!esDestinoValido(listaRapida))
+        throw new Error(
+          "No se pudo confirmar la lista creada. Comprueba los destinos antes de crear otra.",
+        );
+      const recibo = await persistencia.almacen.confirmar(listaRapida.id);
+      if (!vigente.current) return null;
+      if (!recibo.aplicado) throw errorDelRecibo(recibo);
+      setResultado({ id: recibo.lista_id });
+      // El recibo confirma la lista efectivamente creada; nunca se navega con la tentativa local.
+      return recibo.lista_id;
+    } catch (errorObtenido) {
+      if (!vigente.current) return null;
+      setError(normalizarError(errorObtenido));
+      return null;
+    } finally {
+      enCurso.current = false;
+      if (vigente.current) {
+        setOcupado(false);
+        setCalculandoRuta(false);
+      }
+    }
+  }
+
   /** Inicia una nueva revisión sin ocultar el resultado incierto de un envío anterior. */
   function abrir() {
     if (!pendiente) {
@@ -217,6 +280,8 @@ export function useGuardarCarrito(
     creacionIncierta,
     crearLista,
     guardar,
+    calcularRutaDirecta,
+    calculandoRuta,
     recargar: () => setRevision((actual) => actual + 1),
     permitirOtraCreacion: () => {
       setCreacionIncierta(false);

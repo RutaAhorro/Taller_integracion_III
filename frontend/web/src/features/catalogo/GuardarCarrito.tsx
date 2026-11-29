@@ -9,8 +9,17 @@ import { ErrorSolicitudListas } from "@/features/listas/listas-api";
 
 // ===== Mensajes de recuperación =====
 
+/** Recorta nombres largos para que el selector no deforme el panel. */
+export function truncarNombreLista(nombre: string, longitudMaxima = 40): string {
+  const recortado = nombre.slice(0, longitudMaxima);
+  // Sólo recorta cuando excede el límite; un nombre exacto de 40 no lleva puntuación.
+  return nombre.length > longitudMaxima
+    ? `${recortado.trimEnd()}…`
+    : recortado;
+}
+
 /** Mantiene las causas de negocio por producto y distingue sesión vencida de red caída. */
-function ErrorGuardado({ error }: { error: Error | null }) {
+export function ErrorGuardado({ error }: { error: Error | null }) {
   const { items } = useCart();
   if (!error) return null;
   return (
@@ -99,8 +108,8 @@ export function GuardarCarrito() {
     >
       <h3 className="font-semibold">Confirmar destino y cantidades</h3>
       <p className="text-sm text-muted-foreground">
-        Revisa los envases arriba. Si un producto ya está en la lista, se
-        sumarán sus cantidades. Guardar no garantiza stock ni precios vigentes.
+        Revisa los envases. Si ya está en la lista, se sumarán sus cantidades.
+        Guardar no garantiza stock ni precios.
       </p>
       <ErrorGuardado error={guardado.errorCarga} />
       <ErrorGuardado error={guardado.error} />
@@ -131,7 +140,7 @@ export function GuardarCarrito() {
         <option value="">Selecciona una lista</option>
         {guardado.listas.map((lista) => (
           <option value={lista.id} key={lista.id}>
-            {lista.nombre} ({lista.estado})
+            {truncarNombreLista(lista.nombre)} ({lista.estado})
           </option>
         ))}
       </select>

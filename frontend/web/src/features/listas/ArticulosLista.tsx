@@ -117,7 +117,7 @@ export function ArticulosLista({
         <>
           <ul className="space-y-3">
             {articulos.map((articulo) => (
-              <li key={`${articulo.id}:${articulo.cantidad}`}>
+              <li key={articulo.id}>
                 <ArticuloGuardado
                   articulo={articulo}
                   ocupado={ocupado}
@@ -194,7 +194,7 @@ function BuscadorArticulos({
             Buscar
           </Button>
         </div>
-        {busqueda.busquedaCorta && (
+        {busqueda.consulta.trim().length > 0 && busqueda.busquedaCorta && (
           <p className="text-xs text-muted-foreground">
             Escribe un poco más para buscar (por ejemplo, «arroz»).
           </p>
@@ -327,7 +327,7 @@ function BuscadorArticulos({
 
 // ===== Edición y eliminación =====
 
-/** Mantiene el borrador de cantidad ante errores y muestra referencias antiguas sin inventar productos. */
+/** Muestra la cantidad confirmada por el servidor y envía el reemplazo solo con una cantidad válida. */
 function ArticuloGuardado({
   articulo,
   ocupado,
@@ -336,61 +336,67 @@ function ArticuloGuardado({
 }: {
   articulo: ArticuloDetalle;
 } & Pick<PropiedadesArticulos, "ocupado" | "alActualizar" | "alEliminar">) {
-  const [cantidad, setCantidad] = useState(String(articulo.cantidad));
-  const cantidadNumerica = Number(cantidad);
+  const cantidadNumerica = articulo.cantidad;
   const cantidadValida = esCantidadValida(cantidadNumerica);
   const producto = articulo.producto;
   const precioVigente = producto?.precio;
   const nombre = producto?.nombre || "Producto sin información disponible";
 
-  /** Envía el reemplazo de cantidad, no una suma, solo cuando el borrador es válido. */
-  function guardar(evento: FormEvent) {
-    evento.preventDefault();
-    if (!ocupado && cantidadValida)
-      void alActualizar(articulo.id, { cantidad: cantidadNumerica });
+  /** Envía el reemplazo de cantidad, no una suma, solo cuando la cantidad objetivo es válida. */
+  function aplicarCantidad(nuevaCantidad: number) {
+    if (ocupado || !esCantidadValida(nuevaCantidad)) return;
+    void alActualizar(articulo.id, { cantidad: nuevaCantidad });
+  }
+
+  /** Baja un envase manteniendo el mínimo permitido. */
+  function decrementar() {
+    if (cantidadNumerica > 1) aplicarCantidad(cantidadNumerica - 1);
+  }
+
+  /** Sube un envase respetando el máximo de envases por producto. */
+  function incrementar() {
+    aplicarCantidad(Math.min(MAXIMO_ENVASES_ARTICULO, cantidadNumerica + 1));
   }
 
   return (
     <fieldset
       disabled={ocupado}
-      className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 text-sm shadow-sm sm:p-5"
+      className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-sm shadow-sm"
     >
       <legend className="sr-only">{nombre}</legend>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-background sm:size-24">
-            <Package className="size-5" aria-hidden="true" />
-            {producto?.url_imagen && (
-              <img
-                src={producto.url_imagen}
-                alt={`Imagen de ${nombre}`}
-                loading="lazy"
-                onError={(evento) => {
-                  evento.currentTarget.style.display = "none";
-                }}
-                className="absolute inset-0 size-full object-contain p-1"
-              />
-            )}
-          </span>
-          <div className="min-w-0 space-y-1">
-            <h4 className="break-words font-semibold leading-snug">{nombre}</h4>
-            {producto && (
-              <p className="break-words text-xs text-muted-foreground sm:text-sm">
-                {[producto.marca, producto.supermercado, formatearUnidad(producto.unidad)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
-          </div>
+      <div className="flex items-start gap-3">
+        <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-background">
+          <Package className="size-5" aria-hidden="true" />
+          {producto?.url_imagen && (
+            <img
+              src={producto.url_imagen}
+              alt={`Imagen de ${nombre}`}
+              loading="lazy"
+              onError={(evento) => {
+                evento.currentTarget.style.display = "none";
+              }}
+              className="absolute inset-0 size-full object-contain p-1"
+            />
+          )}
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="break-words font-semibold leading-snug">{nombre}</p>
+          {producto && (
+            <p className="break-words text-xs text-muted-foreground sm:text-sm">
+              {[producto.marca, producto.supermercado, formatearUnidad(producto.unidad)]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
-        <p className="max-w-full rounded-md bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-foreground sm:text-sm">
+        <p className="shrink-0 self-start rounded-md bg-secondary/70 px-2 py-1 text-xs font-semibold text-foreground sm:text-sm">
           {tienePrecioVigente(precioVigente)
             ? `${formatPrice(precioVigente)} / envase`
             : "Precio vigente no disponible"}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className={`min-w-0 flex-1 text-xs sm:text-sm ${articulo.estado_producto === "disponible" ? "text-muted-foreground" : "font-medium text-foreground"}`}
         >
@@ -402,48 +408,32 @@ function ArticuloGuardado({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <form onSubmit={guardar} className="space-y-2">
-          <label
-            htmlFor={`cantidad-articulo-${articulo.id}`}
-            className="block text-xs font-medium text-muted-foreground"
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={ocupado || !cantidadValida || cantidadNumerica <= 1}
+            onClick={decrementar}
+            aria-label="Reducir cantidad"
           >
-            Cambiar cantidad
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              id={`cantidad-articulo-${articulo.id}`}
-              type="number"
-              min={1}
-              max={MAXIMO_ENVASES_ARTICULO}
-              step={1}
-              value={cantidad}
-              onChange={(evento) => setCantidad(evento.target.value)}
-              required
-              aria-invalid={!cantidadValida}
-              className="w-24"
-            />
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={
-                ocupado ||
-                !cantidadValida ||
-                cantidadNumerica === articulo.cantidad
-              }
-            >
-              Guardar cantidad
-            </Button>
-          </div>
-          {!cantidadValida && (
-            <p className="text-destructive">
-              Ingresa un entero entre 1 y {MAXIMO_ENVASES_ARTICULO}.
-            </p>
-          )}
-        </form>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 font-medium">
+            -
+          </Button>
+          <span className="min-w-0 text-center font-semibold">{articulo.cantidad}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={ocupado || !esCantidadValida(cantidadNumerica + 1)}
+            onClick={incrementar}
+            aria-label="Incrementar cantidad"
+          >
+            +
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex min-h-8 items-center gap-2 rounded-md border border-border px-2 font-medium">
             <input
               type="checkbox"
               checked={articulo.esta_comprado}
@@ -458,14 +448,16 @@ function ArticuloGuardado({
           </label>
           <Button
             type="button"
-            variant="destructive"
+            variant="outline"
+            size="sm"
             disabled={ocupado}
             onClick={() => {
               void alEliminar(articulo.id);
             }}
+            aria-label="Quitar de la lista"
           >
             <Trash2 aria-hidden="true" />
-            Quitar de la lista
+            Quitar
           </Button>
         </div>
       </div>

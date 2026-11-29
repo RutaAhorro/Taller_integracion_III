@@ -51,11 +51,13 @@ sin atribuirle precisión GPS. Se puede abrir incluso ante un error del cálculo
 
 La recomendación muestra total de los artículos incluidos, ahorro frente a una
 sola tienda (o ausencia de comparación), distancia estimada con retorno al
-origen, paradas ordenadas y compra por sucursal. Tras **Ver recorrido por
-calles**, y con ORS configurado, muestra el mapa Leaflet/OpenStreetMap, geometría
-por calles y tiempo estimado del perfil, con máximo tres tiendas. Las teselas se
-cargan desde `tile.openstreetmap.org`, que recibe la zona visible y la IP del
-navegador; la pantalla lo indica junto al aviso de ubicación. **No incluye combustible ni costo del tiempo.**
+origen, paradas ordenadas y compra por sucursal. Al abrir `/route` el mapa con
+pines y teselas OpenStreetMap se muestra ya con el origen y las paradas; el
+recorrido vial (ORS) se solicita bajo demanda al pulsar **Ver recorrido por
+calles**, que además traza geometría por calles y el tiempo estimado del perfil,
+con máximo tres tiendas. Las teselas se cargan desde `tile.openstreetmap.org`, que
+recibe la zona visible y la IP del navegador; la pantalla lo indica junto al
+aviso de ubicación. **No incluye combustible ni costo del tiempo.**
 **Ver recorrido en el mapa** y los enlaces de cada parada llevan al mapa integrado.
 También se conserva la ubicación externa en Google Maps sin API key.
 Los artículos `no_cubiertos` se advierten como
