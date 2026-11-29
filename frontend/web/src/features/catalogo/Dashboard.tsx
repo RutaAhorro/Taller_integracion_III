@@ -30,7 +30,7 @@ import { Footer } from '@/components/Footer'
 import type { UiProduct as Producto } from '@/features/catalogo/tipos'
 import { useCart } from '@/features/catalogo/CartContext'
 import { getProducts, PREFIJO_CATEGORIA } from '@/features/catalogo/products-api'
-import { formatearCategoria } from '@/features/catalogo/formatters'
+import { formatearCategoria, ordenarCategorias } from '@/features/catalogo/formatters'
 
 type BloqueCache<Datos> = {
   datos: Datos
@@ -62,18 +62,6 @@ const DESPLAZAMIENTO_CATEGORIAS_PX = 280
 
 // Categorías cotidianas que deben aparecer primero en el carrusel.
 // Se normaliza comparando minúsculas sin acentos para coincidencia case-insensitive.
-const CATEGORIAS_PRIORITARIAS = [
-  'despensa', 'lácteos', 'leche', 'frutas y verduras',
-  'carnes y pescados', 'panadería y pastelería',
-  'arroz y legumbres', 'pastas y salsas', 'bebidas', 'huevos', 'aseo y limpieza',
-]
-
-// Normaliza una cadena de categoría: quita acentos, reemplaza guiones y guiones bajos por espacios,
-// deja minúsculas y quita espacios laterales. Usado para emparejar categorías ignorando diferencias de formato.
-function normalizarClaveCategoria(texto: string): string {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]+/g, ' ').toLowerCase().trim()
-}
-
 /** Conserva una muestra representativa de cada categoría sin repetir nombres. */
 function seleccionarRepresentativos(productos: Producto[], maximo: number = MAXIMO_REPRESENTATIVOS): Producto[] {
   const vistosPorNombre = new Set<string>()
@@ -199,39 +187,6 @@ function iconoParaCategoria(slug: string) {
   )
     return Cookie
   return LayoutGrid
-}
-
-/** Ordena categorías poniendo las prioritarias al inicio (respectando el orden exacto de CATEGORIAS_PRIORITARIAS)
- *  y el resto en orden alfabético con localeCompare('es'). Conserva el casing original de cada cadena.
- *  Empareja slugs y tildes usando normalizarClaveCategoria. */
-export function ordenarCategorias(categorias: string[]): string[] {
-  // Crear un mapa de categorías prioritarias normalizadas para lookup rápido
-  const prioridadMap = new Map()
-  CATEGORIAS_PRIORITARIAS.forEach((p, i) => {
-    prioridadMap.set(normalizarClaveCategoria(p), i)
-  })
-
-  const unicas = Array.from(new Set(categorias))
-  const prioritarias: { original: string; prioridad: number }[] = []
-  const restantes: { original: string; clave: string }[] = []
-
-  for (const cat of unicas) {
-    const clave = normalizarClaveCategoria(cat)
-    const prioridad = prioridadMap.get(clave)
-    if (prioridad !== undefined) {
-      prioritarias.push({ original: cat, prioridad })
-    } else {
-      restantes.push({ original: cat, clave })
-    }
-  }
-
-  // Ordenar prioritarias por su índice en CATEGORIAS_PRIORITARIAS (orden exacto)
-  prioritarias.sort((a, b) => a.prioridad - b.prioridad)
-
-  // Ordenar restantes alfabéticamente con localeCompare('es')
-  restantes.sort((a, b) => a.original.localeCompare(b.original, 'es'))
-
-  return [...prioritarias.map((item) => item.original), ...restantes.map((item) => item.original)]
 }
 
 export default function Page() {

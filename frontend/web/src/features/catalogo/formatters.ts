@@ -99,3 +99,55 @@ export function formatearUnidad(unidad: string | undefined | null): string | nul
   if (['format', 'formato', 'n/a', 'na', 'null', 'undefined', '-'].includes(unidadVisible.toLowerCase())) return null;
   return unidadVisible;
 }
+
+// ===== Priorización de categorías de portada =====
+
+const CATEGORIAS_PRIORITARIAS = [
+  'despensa',
+  'lácteos',
+  'leche',
+  'frutas y verduras',
+  'carnes y pescados',
+  'panadería y pastelería',
+  'arroz y legumbres',
+  'pastas y salsas',
+  'bebidas',
+  'huevos',
+  'aseo y limpieza',
+];
+
+/** Normaliza una clave de categoría solo para comparar, sin alterar el texto original enviado al backend. */
+function normalizarClaveCategoria(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[-_]+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
+/** Prioriza categorías cotidianas al inicio del carrusel conservando el casing exacto esperado por Catálogo. */
+export function ordenarCategorias(categorias: string[]): string[] {
+  const mapaPrioridad = new Map<string, number>();
+  CATEGORIAS_PRIORITARIAS.forEach((categoriaPrioritaria, indice) => {
+    mapaPrioridad.set(normalizarClaveCategoria(categoriaPrioritaria), indice);
+  });
+
+  const categoriasUnicas = Array.from(new Set(categorias));
+  const prioritarias: Array<{ original: string; prioridad: number }> = [];
+  const restantes: string[] = [];
+
+  for (const categoria of categoriasUnicas) {
+    const prioridad = mapaPrioridad.get(normalizarClaveCategoria(categoria));
+    if (prioridad !== undefined) {
+      prioritarias.push({ original: categoria, prioridad });
+    } else {
+      restantes.push(categoria);
+    }
+  }
+
+  prioritarias.sort((primera, segunda) => primera.prioridad - segunda.prioridad);
+  restantes.sort((primera, segunda) => primera.localeCompare(segunda, 'es'));
+
+  return [...prioritarias.map((elemento) => elemento.original), ...restantes];
+}

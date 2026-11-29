@@ -200,7 +200,7 @@ export function TopNav({ query, onQueryChange, onMenuClick, sidebarOpen, onReset
                                             <User className="h-4 w-4" />
                                             Mi Perfil
                                         </Link>
-                                        <div className="h-px bg-border w.full" />
+                                        <div className="h-px bg-border w-full" />
                                         <Link to={ROUTES.LISTAS} onClick={() => setMenuDesplegableAbierto(false)} className="flex items-center gap-3 px-4 py-3 text-sm font-medium hover:bg-accent transition-colors">
                                             <ShoppingBasket className="h-4 w-4" />
                                             Mis listas
