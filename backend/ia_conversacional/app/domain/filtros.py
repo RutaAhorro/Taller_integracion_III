@@ -7,6 +7,7 @@ tipados, aplica los filtros sobre los productos de Catálogo y los ordena por
 precio ascendente. No depende de HTTP ni de proveedores.
 """
 
+import math
 import re
 import unicodedata
 
@@ -469,6 +470,14 @@ CANTIDADES_MODIFICADOR_MEDIDA: dict[str, float] = {
 }
 CANTIDAD_POR_DEFECTO_UNIDAD_COMPLETA = 1.0
 
+# Tope superior en unidad base (1.000 L = 1.000.000 ml o 1.000 kg = 1.000.000 g).
+# Descarta cantidades imposibles en supermercado y evita desbordar `round()` con float infinito (HTTP 500).
+MAXIMO_CANTIDAD_BASE_MEDIDA = 1_000_000
+
+# Punto como separador de miles en medidas ("1.000", "2.500", "3.785"): parte entera de 1 a 3
+# cifras que no empieza con 0, seguida de punto y exactamente 3 dígitos. Con cero inicial ("0.375") es decimal.
+PATRON_SEPARADOR_MILES_MEDIDA = re.compile(r"^[1-9]\d{0,2}\.\d{3}$")
+
 _UNIDADES_MEDIDA_REGEX = "|".join(sorted(FACTORES_UNIDADES_MEDIDA, key=len, reverse=True))
 _UNIDADES_COMPLETAS_REGEX = "|".join(sorted(UNIDADES_COMPLETAS_MEDIDA, key=len, reverse=True))
 
@@ -487,6 +496,20 @@ PATRON_MEDIDA = re.compile(
 )
 
 
+def interpretar_numero_medida(texto: str) -> float:
+    """
+    Convierte el número textual de una medida a float, distinguiendo miles de decimales.
+
+    Un punto seguido de exactamente 3 dígitos con parte entera de 1 a 3 cifras que no
+    empieza con 0 ("1.000", "2.500", "3.785") se interpreta como separador de miles.
+    Cualquier otro punto o coma ("1.5", "1,5", "0.375") se interpreta como separador decimal.
+    """
+    texto_limpio = texto.strip()
+    if PATRON_SEPARADOR_MILES_MEDIDA.match(texto_limpio):
+        return float(texto_limpio.replace(".", ""))
+    return float(texto_limpio.replace(",", "."))
+
+
 def extraer_medidas(texto_normalizado: str) -> tuple[str, set[str]]:
     """
     Extrae expresiones de volumen y masa de un texto normalizado y las convierte a forma canónica.
@@ -494,7 +517,8 @@ def extraer_medidas(texto_normalizado: str) -> tuple[str, set[str]]:
     Devuelve `(texto_restante, medidas_canonicas)`, con volumen en `"ml"` y masa en `"g"`
     redondeados a entero (p. ej. `"1000 ml"`, `"500 g"`). Quita las expresiones consumidas
     (incluyendo "un", "una" y "medio" delante de unidades completas) para que el resto del
-    texto se compare solo por términos de producto.
+    texto se compare solo por términos de producto. Las cantidades no finitas o mayores a
+    `MAXIMO_CANTIDAD_BASE_MEDIDA` se ignoran sin lanzar excepción.
     """
     if not texto_normalizado:
         return "", set()
@@ -502,10 +526,10 @@ def extraer_medidas(texto_normalizado: str) -> tuple[str, set[str]]:
     medidas: set[str] = set()
 
     def _consumir_medida(coincidencia: re.Match[str]) -> str:
-        """Registra la medida en su unidad base y la reemplaza por espacio en el texto."""
+        """Registra la medida en su unidad base (o la ignora si supera el tope) y la reemplaza por espacio."""
         numero_texto = coincidencia.group("numero")
         if numero_texto is not None:
-            cantidad = float(numero_texto.replace(",", "."))
+            cantidad = interpretar_numero_medida(numero_texto)
             unidad_texto = coincidencia.group("unidad_numerica").lower()
         else:
             modificador = coincidencia.group("modificador")
@@ -517,7 +541,10 @@ def extraer_medidas(texto_normalizado: str) -> tuple[str, set[str]]:
             unidad_texto = coincidencia.group("unidad_completa").lower()
 
         factor, unidad_base = FACTORES_UNIDADES_MEDIDA[unidad_texto]
-        cantidad_base = round(cantidad * factor)
+        cantidad_escalada = cantidad * factor
+        if not math.isfinite(cantidad_escalada) or cantidad_escalada > MAXIMO_CANTIDAD_BASE_MEDIDA:
+            return " "
+        cantidad_base = round(cantidad_escalada)
         medidas.add(f"{cantidad_base} {unidad_base}")
         return " "
 

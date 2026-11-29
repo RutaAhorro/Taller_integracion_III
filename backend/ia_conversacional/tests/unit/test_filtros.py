@@ -697,3 +697,53 @@ def test_filtrar_productos_frase_solo_con_unidad_filtra_por_medida_unitaria():
     filtrados = filtrar_productos(catalogo, {"palabras_clave": ["litro"]})
 
     assert [producto["id"] for producto in filtrados] == [1]
+
+
+def test_extraer_medidas_ignora_cantidades_infinitas_y_fuera_de_rango():
+    """Una cantidad infinita (309 nueves), desbordada al escalar (308 nueves) o sobre el tope se ignora sin lanzar error."""
+    texto_infinito = f"leche {'9' * 309} litros"
+    texto_desborde_al_escalar = f"leche {'9' * 308} litros"
+    texto_sobre_tope = "leche 99999999999999999999 litros"
+
+    assert extraer_medidas(texto_infinito) == ("leche", set())
+    assert extraer_medidas(texto_desborde_al_escalar) == ("leche", set())
+    assert extraer_medidas(texto_sobre_tope) == ("leche", set())
+    # El límite exacto (1.000 L = 1.000.000 ml) se acepta; por encima se ignora.
+    assert extraer_medidas("agua 1000 litros") == ("agua", {"1000000 ml"})
+    assert extraer_medidas("agua 1001 litros") == ("agua", set())
+
+
+def test_filtrar_productos_ignora_medida_infinita_y_filtra_por_resto_de_la_frase():
+    """Con 309 nueves en la medida no lanza OverflowError y conserva las leches por el resto de la frase."""
+    catalogo = [
+        {"id": 1, "nombre": "Leche Entera 1 L", "precio": 1190.0, "categoria": "lacteos"},
+        {"id": 2, "nombre": "Leche Descremada 200 ml", "precio": 610.0, "categoria": "lacteos"},
+    ]
+    frase_medida_enorme = f"leche {'9' * 309} litros"
+
+    filtrados = filtrar_productos(catalogo, {"palabras_clave": [frase_medida_enorme]})
+
+    assert [producto["id"] for producto in filtrados] == [2, 1]
+
+
+def test_extraer_medidas_distingue_separador_de_miles_y_decimales():
+    """Punto + 3 dígitos con parte entera de 1 a 3 cifras (sin cero inicial) es miles; el resto es decimal."""
+    assert extraer_medidas("1.000 g") == ("", {"1000 g"})
+    assert extraer_medidas("2.500 g") == ("", {"2500 g"})
+    assert extraer_medidas("3.785 ml") == ("", {"3785 ml"})
+    assert extraer_medidas("1.5 l") == ("", {"1500 ml"})
+    assert extraer_medidas("1,5 l") == ("", {"1500 ml"})
+    # 0.375 comienza con 0, por lo que el punto es decimal (0,375 g); al redondear a gramos enteros resulta "0 g".
+    assert extraer_medidas("0.375 g") == ("", {"0 g"})
+
+
+def test_filtrar_productos_arroz_mil_gramos_con_separador_de_miles_calza_con_un_kilo():
+    """'arroz 1.000 g' normaliza a 1000 g: acepta 'Arroz Grado 1 1 kg' y rechaza 'Arroz Grado 1 500 g'."""
+    catalogo = [
+        {"id": 1, "nombre": "Arroz Grado 1 1 kg", "precio": 1490.0, "categoria": "despensa"},
+        {"id": 2, "nombre": "Arroz Grado 1 500 g", "precio": 890.0, "categoria": "despensa"},
+    ]
+
+    filtrados = filtrar_productos(catalogo, {"palabras_clave": ["arroz 1.000 g"]})
+
+    assert [producto["id"] for producto in filtrados] == [1]

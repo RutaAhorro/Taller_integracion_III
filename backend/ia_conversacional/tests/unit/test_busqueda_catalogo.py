@@ -1451,6 +1451,27 @@ def test_chat_filtra_por_medida_normalizada_en_flujo_completo():
     assert datos["estado_datos"] == ESTADO_VIGENTE
 
 
+def test_chat_ignora_medida_enorme_en_flujo_completo_sin_error():
+    """Un mensaje con 309 nueves en una medida no lanza OverflowError y responde normalmente con los productos de leche."""
+    leche_un_litro = _normalizar(_producto("prod-leche-1l", "Leche Blanca Descremada Caja, 1 L", 1000.0, "lacteos"))
+    leche_doscientos_ml = _normalizar(_producto("prod-leche-200ml", "Leche Descremada Caja, 200 ml", 610.0, "lacteos"))
+    repositorio = RepositorioDoble(
+        cache=[],
+        busquedas={"leche": [leche_un_litro, leche_doscientos_ml]},
+    )
+    frase_medida_enorme = f"leche {'9' * 309} litros"
+
+    datos = _procesar(
+        repositorio,
+        {"palabras_clave": [frase_medida_enorme]},
+        mensaje=frase_medida_enorme,
+    )
+
+    assert [producto["id"] for producto in datos["productos_recomendados"]] == ["prod-leche-1l", "prod-leche-200ml"]
+    assert datos["estado_datos"] == ESTADO_VIGENTE
+    assert datos["respuesta"] == "Explicación de prueba."
+
+
 # ===== Utilidades =====
 
 
