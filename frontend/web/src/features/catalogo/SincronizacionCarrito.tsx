@@ -68,7 +68,7 @@ export function SincronizacionCarrito() {
             No sobrescribimos los cambios de otro dispositivo. Compara los dos
             borradores antes de elegir:
           </p>
-          <details open>
+          <details>
             <summary>
               Mi borrador local ({estado.items.length} productos)
             </summary>
@@ -80,7 +80,7 @@ export function SincronizacionCarrito() {
               ))}
             </ul>
           </details>
-          <details open>
+          <details>
             <summary>
               Carrito del servidor ({estado.conflicto.articulos.length}{" "}
               productos)
@@ -117,9 +117,7 @@ export function SincronizacionCarrito() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        La copia del navegador pertenece a esta cuenta. Sólo lo sincronizado
-        puede recuperarse desde otro dispositivo; limpiar los datos del
-        navegador elimina los cambios aún no enviados.
+        La copia del navegador pertenece a esta cuenta; sólo lo sincronizado se recupera desde otro dispositivo.
       </p>
     </section>
   );

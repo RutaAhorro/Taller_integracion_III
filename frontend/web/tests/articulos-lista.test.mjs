@@ -381,7 +381,8 @@ test("la vista muestra productos, precios ausentes y advertencias sin inventar d
     );
     assert.match(contenido, new RegExp(aviso));
     assert.match(contenido, /Precio vigente no disponible/);
-    assert.match(contenido, /Guardar cantidad/);
+    assert.match(contenido, /aria-label="Reducir cantidad"/);
+    assert.match(contenido, /aria-label="Incrementar cantidad"/);
     assert.match(contenido, /Quitar de la lista/);
     assert.doesNotMatch(contenido, /producto_normalizado_id|\$0/);
   }

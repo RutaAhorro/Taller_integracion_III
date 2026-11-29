@@ -173,7 +173,7 @@ function TarjetaParada({
         {parada.orden}
       </span>
       <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_6px_24px_-16px_var(--color-foreground)]">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-secondary/35 p-4 sm:px-6 sm:py-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-secondary/35 px-3 py-3 sm:px-4 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-primary">
               <Store className="size-5" aria-hidden="true" />
@@ -391,12 +391,12 @@ export function ResultadoRuta({
           <p className="mt-2 text-xl font-bold tabular-nums tracking-tight sm:text-2xl">
             {base !== null && ahorro !== null
               ? formatPrice(ahorro)
-              : "Sin tienda única para comparar"}
+              : `Compra en ${ruta.paradas.length} ${ruta.paradas.length === 1 ? "tienda" : "tiendas"}`}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {base !== null && ahorro !== null
               ? `Comparado con ${base.cadena || base.nombre}: ${formatPrice(base.total)} para los mismos artículos cubiertos.`
-              : "Estos artículos no están todos en una misma tienda cercana, así que no hay una compra en un solo lugar con la cual comparar."}
+              : "Los artículos se reparten entre las paradas para cubrir toda la lista al menor precio."}
           </p>
         </div>
         <div className="flex flex-col rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -427,57 +427,6 @@ export function ResultadoRuta({
         </div>
       </section>
 
-      <section
-        aria-label="Alcance de la recomendación"
-        className="space-y-3 rounded-xl bg-secondary/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground"
-      >
-        <p className="flex items-start gap-2">
-          <Info
-            className="mt-0.5 size-4 shrink-0 text-primary"
-            aria-hidden="true"
-          />
-          <span>
-            {vial
-              ? "Recorrido por calles según OpenStreetMap y el medio elegido; tiempos estimados, sin tráfico en vivo. "
-              : "Distancias estimadas; no representan un recorrido por calles. "}
-            El total no incluye combustible ni otros gastos de traslado.
-          </span>
-        </p>
-        <details className="group border-t border-border/70 pt-2">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            Cómo se calcula esta recomendación
-            <ChevronDown
-              className="size-3.5 transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <div className="space-y-2 pb-1 pt-2">
-            <p>
-              Origen:{" "}
-              {datos.origen.por_defecto
-                ? "centro de Temuco (por defecto)."
-                : `${origen}.`}{" "}
-              La distancia incluye el retorno al origen.
-            </p>
-            <p>
-              Radio de búsqueda:{" "}
-              {datos.parametros.radio_km.toLocaleString("es-CL")} km · Hasta{" "}
-              {datos.parametros.max_paradas} paradas.
-            </p>
-            <p>
-              Recomendación entre {datos.candidatas_evaluadas} sucursales
-              evaluadas, no entre todas las tiendas existentes. Los precios y el
-              stock pueden cambiar; recalcula si modificas la lista.
-            </p>
-          </div>
-        </details>
-      </section>
-      {ruta.paradas.length === 1 && ahorro === 0 && (
-        <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-medium">
-          <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          Conviene comprar en una sola tienda.
-        </p>
-      )}
 
       <section aria-label="Paradas recomendadas" className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -532,6 +481,65 @@ export function ResultadoRuta({
           </div>
         </div>
       </section>
+
+      {ruta.paradas.length === 1 && ahorro === 0 && (
+        <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-medium">
+          <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          Conviene comprar en una sola tienda.
+        </p>
+      )}
+
+      <details className="rounded-xl border border-border bg-secondary/40">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          Detalles del cálculo
+          <ChevronDown
+            className="size-4 shrink-0 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="mt-3 space-y-3 border-t border-border/70 pt-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="flex items-start gap-2">
+            <Info
+              className="mt-0.5 size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>
+              {vial
+                ? "Recorrido por calles según OpenStreetMap y el medio elegido; tiempos estimados, sin tráfico en vivo. "
+                : "Distancias estimadas; no representan un recorrido por calles. "}
+              El total no incluye combustible ni otros gastos de traslado.
+            </span>
+          </p>
+          <details className="group border-t border-border/70 pt-2">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+              Cómo se calcula esta recomendación
+              <ChevronDown
+                className="size-3.5 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="space-y-2 pb-1 pt-2">
+              <p>
+                Origen:{" "}
+                {datos.origen.por_defecto
+                  ? "centro de Temuco (por defecto)."
+                  : `${origen}.`}{" "}
+                La distancia incluye el retorno al origen.
+              </p>
+              <p>
+                Radio de búsqueda:{" "}
+                {datos.parametros.radio_km.toLocaleString("es-CL")} km · Hasta{" "}
+                {datos.parametros.max_paradas} paradas.
+              </p>
+              <p>
+                Recomendación entre {datos.candidatas_evaluadas} sucursales
+                evaluadas, no entre todas las tiendas existentes. Los precios y el
+                stock pueden cambiar; recalcula si modificas la lista.
+              </p>
+            </div>
+          </details>
+        </div>
+      </details>
     </div>
   );
 }

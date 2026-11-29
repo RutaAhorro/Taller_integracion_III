@@ -144,6 +144,26 @@ const { default: Profile } = await cargarComponente(
   },
 );
 
+const vistaTopNav = await cargarComponente("../src/layouts/TopNav.tsx", {
+  react: urlReactListas,
+  "react-router-dom": import.meta.resolve("react-router-dom"),
+  "lucide-react": import.meta.resolve("lucide-react"),
+  "@/components/ui/button": crearModulo(`
+    import { createElement } from ${JSON.stringify(import.meta.resolve("react"))};
+    export function Button({ children, variant, size, ...propiedades }) {
+      return createElement("button", propiedades, children);
+    }
+  `),
+  "@/features/autenticacion/useAuth": crearModulo(
+    'export const useAuth = () => ({ user: { id: "cuenta" }, logout: async () => {}, isLoggingOut: false });',
+  ),
+  "@/features/catalogo/CartContext": urlCarrito,
+  "@/app/routes": crearModulo(
+    'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route" };',
+  ),
+});
+const { TopNav } = vistaTopNav;
+
 /** Renderiza una pantalla con navegación real, sin montar efectos ni consultar la API. */
 function renderizar(componente) {
   return renderToStaticMarkup(
@@ -153,15 +173,11 @@ function renderizar(componente) {
 
 // ===== Regresiones de interfaz =====
 
-test("el acceso flotante al carrito desaparece mientras su panel está abierto", () => {
+test("el acceso fijo al carrito se expone en el TopNav y el layout no repite el botón flotante", () => {
   carrito.totalItems = 2;
   carrito.isCartOpen = false;
-  assert.match(renderizar(MainLayout), /aria-label="Ver carrito"/);
-  carrito.isCartOpen = true;
+  assert.match(renderizar(TopNav), /aria-label="Ver carrito"/);
   assert.doesNotMatch(renderizar(MainLayout), /aria-label="Ver carrito"/);
-  carrito.isCartOpen = false;
-  carrito.totalItems = 0;
-  assert.match(renderizar(MainLayout), /aria-label="Ver carrito"/);
 });
 
 test("listas ofrece iniciar sesión únicamente cuando la API devuelve 401", () => {

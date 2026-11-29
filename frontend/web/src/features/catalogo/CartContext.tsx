@@ -130,10 +130,7 @@ function CarritoDeCuenta({
     ) {
       toast(`Máximo ${MAXIMO_ENVASES_ARTICULO} envases por producto.`, "error");
     } else {
-      toast(
-        `${producto.name} agregado al carrito; consulta el estado de sincronización.`,
-        "success",
-      );
+      toast(`${producto.name} agregado al carrito`, "success");
     }
   };
 

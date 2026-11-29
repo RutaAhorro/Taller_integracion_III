@@ -148,7 +148,7 @@ function ContenidoListas() {
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col overflow-hidden px-4 py-6 md:px-6">
         <div className="min-h-0 flex-1 overflow-y-auto pb-28 md:pb-16 pr-1 -mr-1 scrollbar-hide">
           <div className="mx-auto w-full max-w-6xl space-y-7 p-4 md:p-8">
-            <header className="relative isolate flex min-h-52 items-end overflow-hidden rounded-xl border-2 border-border bg-primary px-6 py-7 text-primary-foreground shadow-[8px_8px_0px_var(--color-border)] sm:min-h-60 sm:px-9 sm:py-8">
+            <header className="relative isolate flex min-h-40 items-end overflow-hidden rounded-xl border-2 border-border bg-primary px-6 py-4 md:py-5 text-primary-foreground shadow-[8px_8px_0px_var(--color-border)] sm:min-h-48 sm:px-9">
               <img
                 src="/street_art_supermarket.jpg"
                 alt=""
@@ -183,10 +183,8 @@ function ContenidoListas() {
                 aria-hidden="true"
               />
               <span>
-                Selecciona una lista para buscar y agregar productos, cambiar
-                cantidades o quitarlos. Desde el carrito del catálogo puedes
-                elegir una lista y confirmar el guardado de sus productos: no se
-                guarda automáticamente.
+                Elige una lista para buscar y agregar productos; el guardado es
+                manual desde el carrito y no se guarda automáticamente.
               </span>
             </p>
 
@@ -274,7 +272,10 @@ function ContenidoListas() {
                           <ListChecks className="size-5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words font-semibold">
+                          <span
+                            className="line-clamp-2 break-words font-semibold"
+                            title={lista.nombre}
+                          >
                             {lista.nombre}
                           </span>
                           <span className="mt-1 block text-sm text-muted-foreground">
@@ -355,45 +356,82 @@ function DetalleLista(propiedades: OpcionesDetalleLista) {
         <p role="status">Cargando detalle…</p>
       ) : lista ? (
         <>
-          <form
-            onSubmit={(evento) => {
-              evento.preventDefault();
-              void detalle.guardar();
-            }}
-            className="space-y-3"
-          >
-            <label htmlFor="list-name" className="block text-sm font-medium">
-              Nombre
-            </label>
-            <Input
-              id="list-name"
-              value={nombre}
-              onChange={(evento) => detalle.setNombre(evento.target.value)}
-              maxLength={150}
-              required
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border-2 border-border bg-card p-4">
+            <div className="min-w-0 space-y-1">
+              <h3 className="break-words font-display text-lg font-bold">
+                {lista.nombre}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {lista.total_articulos}{" "}
+                {lista.total_articulos === 1 ? "artículo" : "artículos"} ·{" "}
+                {estados[lista.estado]}
+              </p>
+            </div>
+            <Button
+              type="button"
               disabled={guardando}
-            />
-            <label htmlFor="list-state" className="block text-sm font-medium">
-              Estado
-            </label>
-            <select
-              id="list-state"
-              value={estado}
-              onChange={(evento) =>
-                detalle.setEstado(evento.target.value as EstadoLista)
+              onClick={() =>
+                navegar(`${ROUTES.RUTA}?lista=${encodeURIComponent(lista.id)}`)
               }
-              disabled={guardando}
-              className="w-full rounded-md border border-input bg-background p-2"
+              className="shrink-0"
             >
-              {Object.entries(estados).map(([valor, etiqueta]) => (
-                <option key={valor} value={valor}>
-                  {etiqueta}
-                </option>
-              ))}
-            </select>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={guardando || !nombre.trim()}>
-                {guardando ? "Procesando…" : "Guardar cambios"}
+              Calcular ruta
+            </Button>
+          </div>
+          <details className="rounded-xl border border-border bg-card">
+            <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold">
+              Editar o eliminar lista
+            </summary>
+            <form
+              onSubmit={(evento) => {
+                evento.preventDefault();
+                void detalle.guardar();
+              }}
+              className="space-y-3 border-t border-border p-4 pt-3"
+            >
+              <label htmlFor="list-name" className="block text-sm font-medium">
+                Nombre
+              </label>
+              <Input
+                id="list-name"
+                value={nombre}
+                onChange={(evento) => detalle.setNombre(evento.target.value)}
+                maxLength={150}
+                required
+                disabled={guardando}
+              />
+              <label htmlFor="list-state" className="block text-sm font-medium">
+                Estado
+              </label>
+              <select
+                id="list-state"
+                value={estado}
+                onChange={(evento) =>
+                  detalle.setEstado(evento.target.value as EstadoLista)
+                }
+                disabled={guardando}
+                className="w-full rounded-md border border-input bg-background p-2"
+              >
+                {Object.entries(estados).map(([valor, etiqueta]) => (
+                  <option key={valor} value={valor}>
+                    {etiqueta}
+                  </option>
+                ))}
+              </select>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={guardando || !nombre.trim()}>
+                  {guardando ? "Procesando…" : "Guardar cambios"}
+                </Button>
+              </div>
+            </form>
+            <div className="flex flex-wrap gap-2 border-t border-border p-4 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={guardando}
+                onClick={detalle.recargar}
+              >
+                Actualizar
               </Button>
               <Button
                 type="button"
@@ -405,24 +443,7 @@ function DetalleLista(propiedades: OpcionesDetalleLista) {
                 Eliminar lista
               </Button>
             </div>
-          </form>
-          <Button
-            type="button"
-            disabled={guardando}
-            onClick={() =>
-              navegar(`${ROUTES.RUTA}?lista=${encodeURIComponent(lista.id)}`)
-            }
-          >
-            Calcular ruta
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={guardando}
-            onClick={detalle.recargar}
-          >
-            Actualizar detalle y disponibilidad
-          </Button>
+          </details>
           {guardando && (
             <p role="status" className="text-sm">
               Guardando cambios…

@@ -558,17 +558,25 @@ const urlBoton = modulo(`
     return createElement("button", propiedades, hijos);
   }
 `);
+const urlNavegacion = modulo(`
+  import { createElement } from ${JSON.stringify(import.meta.resolve("react"))};
+  export function Link({ children, ...propiedades }) { return createElement("a", propiedades, children); }
+  export function useNavigate() { return () => {}; }
+`);
 const vistaCarrito = await cargar("../src/features/catalogo/CartSidebar.tsx", {
   react: import.meta.resolve("react"),
   "lucide-react": import.meta.resolve("lucide-react"),
+  "react-router-dom": urlNavegacion,
   "@/components/ui/button": urlBoton,
   "@/features/catalogo/CartContext": urlCarritoSidebar,
   "@/features/catalogo/formatters": utilidadesFormato.url,
+  "@/features/autenticacion/useAuth": urlEstado,
   "./GuardarCarrito": modulo('export const GuardarCarrito = () => null;'),
   "./SincronizacionCarrito": modulo(
     'export const SincronizacionCarrito = () => null;',
   ),
   "@/features/listas/listas-api": listas.url,
+  "@/app/routes": modulo('export const ROUTES = { LOGIN: "/login", LISTAS: "/listas", RUTA: "/route" };'),
 });
 
 test("calcularTotalCarrito rechaza precios inválidos y suma precios vigentes", () => {
@@ -607,4 +615,29 @@ test("el panel del carrito oculta el precio cero y el total no vigente", () => {
   assert.match(contenido, /Sin total vigente/);
   assert.doesNotMatch(contenido, /\$0/);
   estadoCarritoPrueba.valor = null;
+});
+
+test("el carrito ofrece calcular la ruta directa y guardar en una lista", () => {
+  estadoCarritoPrueba.valor = {
+    isCartOpen: true,
+    setIsCartOpen() {},
+    items: [{ product: { ...producto, price: 1000 }, quantity: 2 }],
+    updateQuantity() {},
+    totalPrice: 2000,
+    guardado: {
+      bloqueado: false,
+      abrir() {},
+      pendiente: false,
+      calculandoRuta: false,
+    },
+  };
+  const contenido = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(vistaCarrito.modulo.CartSidebar),
+    ),
+  );
+  assert.match(contenido, /Calcular ruta/);
+  assert.match(contenido, /Guardar en una lista/);
 });

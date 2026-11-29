@@ -485,8 +485,7 @@ test("una parada larga conserva totales y deja los productos adicionales en un d
 test("sin base comparativa no presenta ahorro cero y conserva referencias sin nombre", () => {
   const datos = { ...ejemplo, base_una_tienda: null, ahorro: null };
   const html = presentar(datos);
-  assert.match(html, /Sin tienda única para comparar/);
-  assert.match(html, /no hay una compra en un solo lugar con la cual comparar/);
+  assert.match(html, /Compra en 2 tiendas/);
   assert.doesNotMatch(html, /\$0/);
   // La aclaración del total vale también para rutas parciales y no promete un precio menor.
   assert.match(html, /Puede diferir del total de tu lista/);
