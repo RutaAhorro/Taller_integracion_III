@@ -29,6 +29,7 @@ Los mismos artículos y el traslado de ambas opciones entran en la comparación.
 En **Ajustes de viaje**, vehículo permite editar rendimiento (km/l) y precio
 (CLP/l); **Aplicar combustible** recalcula la selección, no solo el texto.
 Los valores iniciales 12 km/l y 1300 CLP/l son ejemplos editables, no precios en vivo.
+Los campos inválidos muestran un aviso sin modificar los valores aplicados.
 
 **Usar mi ubicación actual** conserva una lectura puntual al pulsar
 (`getCurrentPosition`), con permiso del navegador. No hay seguimiento continuo

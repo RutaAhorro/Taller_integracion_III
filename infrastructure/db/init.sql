@@ -47,7 +47,7 @@ SELECT setval('scraper.cadenas_supermercado_id_seq', (SELECT MAX(id) FROM scrape
 -- SANTA-ISABEL-SAN-MARTIN se conserva como clave estable aunque la dirección
 -- real sea Carrera 499; renombrar el código rompería referencias existentes.
 INSERT INTO scraper.sucursales_supermercado (id, cadena_id, codigo_sucursal, nombre, direccion, comuna, ciudad, lat, lon, hora_apertura, hora_cierre, esta_activa) VALUES
-(1, 1, 'JUMBO-LOS-PABLOS', 'Jumbo Los Pablos', 'Av. Los Pablos 01860', 'Temuco', 'Temuco', -38.74100000, -72.60000000, '08:30:00', '21:00:00', true),
+(1, 1, 'JUMBO-LOS-PABLOS', 'Jumbo Los Pablos', 'Av. Los Pablos 1800', 'Temuco', 'Temuco', -38.74372000, -72.63791000, '08:30:00', '21:00:00', true),
 (2, 2, 'LIDER-PRIETO-NORTE', 'Lider Temuco Prieto Norte', 'Prieto Norte 0320', 'Temuco', 'Temuco', -38.72886760, -72.60039270, '08:00:00', '21:30:00', true),
 (3, 3, 'UNIMARC-ALEMANIA', 'Unimarc Av. Alemania', 'Av. Alemania 0655', 'Temuco', 'Temuco', -38.74500000, -72.61000000, '08:30:00', '21:00:00', true),
 (4, 4, 'SANTA-ISABEL-SAN-MARTIN', 'Santa Isabel Temuco Carrera', 'Carrera 499', 'Temuco', 'Temuco', -38.73712400, -72.59662570, '08:30:00', '21:00:00', true),

@@ -52,6 +52,9 @@ Cookie: jwt=<cookie HttpOnly>
 | `combustible` | No | Solo para vehículo: `{"rendimiento_km_l": 12, "precio_litro": 1300}`. Ambos obligatorios si se envía el objeto. Rangos 1–100 km/l y 1–10000 CLP/l; fuera de rango o con otro medio, 400 |
 
 Cualquier campo extra en el JSON se rechaza con `400`.
+`recorrido_estimado: true` sin medio devuelve `400` con el detalle
+`recorrido_estimado: requiere medio_transporte (vehiculo, bicicleta o pie)`,
+independiente de la validación del combustible.
 
 ### Ampliación de ahorro local (29-11-2026)
 

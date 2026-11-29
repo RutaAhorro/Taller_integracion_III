@@ -22,6 +22,29 @@ import { SelectorOrigen } from "./SelectorOrigen";
 import { ArticulosSinCobertura, ResultadoRuta } from "./ResultadoRuta";
 import { useRutaLista, type EstadoRuta } from "./useRutaLista";
 
+// ===== Supuestos editables del combustible; no representan precios en vivo =====
+const RENDIMIENTO_INICIAL_KM_L = 12;
+const PRECIO_INICIAL_LITRO = 1300;
+const RENDIMIENTO_MINIMO_KM_L = 1;
+const RENDIMIENTO_MAXIMO_KM_L = 100;
+const PRECIO_MINIMO_LITRO = 1;
+const PRECIO_MAXIMO_LITRO = 10000;
+const PASO_RENDIMIENTO_KM_L = 0.1;
+const PASO_PRECIO_LITRO = 1;
+const AVISO_COMBUSTIBLE_INVALIDO = `Ingresa un rendimiento entre ${RENDIMIENTO_MINIMO_KM_L} y ${RENDIMIENTO_MAXIMO_KM_L} km/l y un precio entre ${PRECIO_MINIMO_LITRO} y ${PRECIO_MAXIMO_LITRO} CLP/l. No se aplicaron cambios.`;
+
+/** Valida el borrador antes de modificar los supuestos usados en la ruta. */
+export function combustibleValido(combustible: Combustible): boolean {
+  return (
+    Number.isFinite(combustible.rendimiento_km_l) &&
+    Number.isFinite(combustible.precio_litro) &&
+    combustible.rendimiento_km_l >= RENDIMIENTO_MINIMO_KM_L &&
+    combustible.rendimiento_km_l <= RENDIMIENTO_MAXIMO_KM_L &&
+    combustible.precio_litro >= PRECIO_MINIMO_LITRO &&
+    combustible.precio_litro <= PRECIO_MAXIMO_LITRO
+  );
+}
+
 const OPCIONES_TRANSPORTE: {
   valor: MedioTransporte;
   etiqueta: string;
@@ -160,9 +183,10 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
   const [medioTransporteSeleccionado, setMedioTransporteSeleccionado] =
     useState<MedioTransporte>("vehiculo");
   const [combustible, setCombustible] = useState<Combustible>({
-    rendimiento_km_l: 12,
-    precio_litro: 1300,
+    rendimiento_km_l: RENDIMIENTO_INICIAL_KM_L,
+    precio_litro: PRECIO_INICIAL_LITRO,
   });
+  const [avisoCombustible, setAvisoCombustible] = useState("");
   // null = ruta estimada; un medio solo se fija con la acción explícita.
   const [medioSolicitado, setMedioSolicitado] =
     useState<MedioTransporte | null>(null);
@@ -371,20 +395,25 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                 {medioTransporteSeleccionado === "vehiculo" && (
                   <form
                     className="flex flex-wrap items-end gap-3"
+                    onInvalid={() =>
+                      setAvisoCombustible(AVISO_COMBUSTIBLE_INVALIDO)
+                    }
+                    onInput={() => setAvisoCombustible("")}
                     onSubmit={(evento) => {
                       evento.preventDefault();
                       const formulario = new FormData(evento.currentTarget);
                       const rendimiento = Number(formulario.get("rendimiento"));
                       const precio = Number(formulario.get("precio"));
                       if (
-                        !Number.isFinite(rendimiento) ||
-                        !Number.isFinite(precio) ||
-                        rendimiento < 1 ||
-                        rendimiento > 100 ||
-                        precio < 1 ||
-                        precio > 10000
-                      )
+                        !combustibleValido({
+                          rendimiento_km_l: rendimiento,
+                          precio_litro: precio,
+                        })
+                      ) {
+                        setAvisoCombustible(AVISO_COMBUSTIBLE_INVALIDO);
                         return;
+                      }
+                      setAvisoCombustible("");
                       setCombustible({
                         rendimiento_km_l: rendimiento,
                         precio_litro: precio,
@@ -397,9 +426,9 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                         className="ml-2 w-24 rounded border border-border p-2"
                         name="rendimiento"
                         type="number"
-                        min="1"
-                        max="100"
-                        step="0.1"
+                        min={RENDIMIENTO_MINIMO_KM_L}
+                        max={RENDIMIENTO_MAXIMO_KM_L}
+                        step={PASO_RENDIMIENTO_KM_L}
                         required
                         defaultValue={combustible.rendimiento_km_l}
                       />
@@ -410,9 +439,9 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                         className="ml-2 w-28 rounded border border-border p-2"
                         name="precio"
                         type="number"
-                        min="1"
-                        max="10000"
-                        step="1"
+                        min={PRECIO_MINIMO_LITRO}
+                        max={PRECIO_MAXIMO_LITRO}
+                        step={PASO_PRECIO_LITRO}
                         required
                         defaultValue={combustible.precio_litro}
                       />
@@ -420,6 +449,11 @@ function ContenidoRuta({ listaID }: { listaID: string | null }) {
                     <Button type="submit" variant="outline">
                       Aplicar combustible
                     </Button>
+                    {avisoCombustible && (
+                      <p role="alert" className="w-full text-sm">
+                        {avisoCombustible}
+                      </p>
+                    )}
                     <p className="w-full text-xs text-muted-foreground">
                       Valores de ejemplo editables, no precios en vivo. El
                       combustible de ida y regreso interviene al elegir las

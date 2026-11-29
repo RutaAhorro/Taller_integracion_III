@@ -178,8 +178,12 @@ func (manejador *handlerListas) optimizarRuta(respuesta http.ResponseWriter, pet
 		escribirError(respuesta, http.StatusBadRequest, mensajeSolicitudInvalida, "medio_transporte: usa vehiculo, bicicleta o pie")
 		return
 	}
+	if solicitud.RecorridoEstimado && solicitud.MedioTransporte == "" {
+		escribirError(respuesta, http.StatusBadRequest, mensajeSolicitudInvalida, "recorrido_estimado: requiere medio_transporte (vehiculo, bicicleta o pie)")
+		return
+	}
 	combustible, combustibleValido := resolverCombustible(solicitud)
-	if !combustibleValido || (solicitud.RecorridoEstimado && solicitud.MedioTransporte == "") {
+	if !combustibleValido {
 		escribirError(respuesta, http.StatusBadRequest, mensajeSolicitudInvalida, "combustible: usa vehículo, rendimiento entre 1 y 100 km/l y precio entre 1 y 10000 CLP/l")
 		return
 	}

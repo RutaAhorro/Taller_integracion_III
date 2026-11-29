@@ -990,6 +990,35 @@ test("la página de rutas presenta solo los tres medios viales con selección ac
   assert.match(html, /Recorrido vial/);
   assert.match(html, /Ver recorrido por calles/);
   assert.match(html, /tile|teselas/i);
+  assert.match(
+    html,
+    /<input(?=[^>]*name="rendimiento")(?=[^>]*min="1")(?=[^>]*max="100")[^>]*>/,
+  );
+  assert.match(
+    html,
+    /<input(?=[^>]*name="precio")(?=[^>]*min="1")(?=[^>]*max="10000")[^>]*>/,
+  );
+});
+
+test("el formulario de combustible acepta límites y rechaza valores fuera de rango o no finitos", () => {
+  const { combustibleValido } = pagina.modulo;
+  for (const valores of [
+    { rendimiento_km_l: 1, precio_litro: 1 },
+    { rendimiento_km_l: 100, precio_litro: 10000 },
+    { rendimiento_km_l: 12.5, precio_litro: 1300 },
+  ])
+    assert.equal(combustibleValido(valores), true);
+  for (const valores of [
+    { rendimiento_km_l: 0, precio_litro: 1300 },
+    { rendimiento_km_l: 101, precio_litro: 1300 },
+    { rendimiento_km_l: 12, precio_litro: 0 },
+    { rendimiento_km_l: 12, precio_litro: 10001 },
+    { rendimiento_km_l: NaN, precio_litro: 1300 },
+    { rendimiento_km_l: Infinity, precio_litro: 1300 },
+    { rendimiento_km_l: 12, precio_litro: NaN },
+    { rendimiento_km_l: 12, precio_litro: Infinity },
+  ])
+    assert.equal(combustibleValido(valores), false);
 });
 
 // ===== Página real con hook real y ORS sin configurar =====

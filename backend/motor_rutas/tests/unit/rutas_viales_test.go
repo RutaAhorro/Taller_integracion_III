@@ -200,6 +200,15 @@ func TestCombustibleValidacionYEstimacion(prueba *testing.T) {
 		if respuesta.Code != 400 {
 			prueba.Fatalf("se esperaba 400: %s", respuesta.Body)
 		}
+		if cuerpo == `"recorrido_estimado":true` {
+			var errorPublico struct {
+				Detalle string `json:"detalle"`
+			}
+			if json.Unmarshal(respuesta.Body.Bytes(), &errorPublico) != nil ||
+				errorPublico.Detalle != "recorrido_estimado: requiere medio_transporte (vehiculo, bicicleta o pie)" {
+				prueba.Fatalf("el error debe explicar el medio ausente: %s", respuesta.Body)
+			}
+		}
 	}
 	respuesta := clienteHTTP.pedir(http.MethodPost, rutaOptimizar, `{"lista_id":"`+listaID+`","medio_transporte":"vehiculo","recorrido_estimado":true,"combustible":{"rendimiento_km_l":10,"precio_litro":1000}}`, nil)
 	var datos struct {

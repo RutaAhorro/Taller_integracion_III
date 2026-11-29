@@ -384,7 +384,8 @@ export function ResultadoRuta({
           <p className="mt-2 text-xs leading-relaxed text-primary-foreground/80">
             Puede diferir del total de tu lista: aquí solo cuentan los artículos
             pendientes que entran en la ruta, con el precio de la tienda donde
-            se compran.
+            se compran. Si viajas en vehículo, también se incluye el combustible
+            estimado.
           </p>
         </div>
         <div className="flex flex-col rounded-2xl border border-border bg-card p-5 sm:p-6">
