@@ -197,12 +197,62 @@ export function useChatbot() {
 
   // ===== Acciones de la vista =====
 
+  // Normaliza un mensaje para comparar saludes: minúsculas, sin signos de puntuación y sin acentos.
+  const normalizarParaComparar = (m: string) =>
+    m
+      .toLowerCase()
+      .replace(/[^\w\s]/g, '')
+      .replace(/á/gi, 'a')
+      .replace(/é/gi, 'e')
+      .replace(/í/gi, 'i')
+      .replace(/ó/gi, 'o')
+      .replace(/ú/gi, 'u')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  // Detecta saludes simples para responder localmente sin llamar al backend.
+  const esSaludoSimple = (m: string) => {
+    const normal = normalizarParaComparar(m);
+    const saludes = [
+      'hola',
+      'holi',
+      'buenas',
+      'buenos dias',
+      'buenas tardes',
+      'buenas noches',
+      'hey',
+    ];
+    return saludes.some((s) => normal === s || normal.startsWith(s + ' '));
+  };
+
+  // Responde localmente un saludo útil, sin llamar al backend.
+  const responderSaludoLocal = () => {
+    const saludo = '¡Hola! Dime qué producto o comida estás buscando (por ejemplo, «leche por menos de $2.000» o «arroz») y te muestro las mejores opciones del catálogo.';
+    setMensajes((anteriores) => {
+      const nuevoIdentificador = `${Date.now()}-${siguienteIdentificador++}`;
+      const mensajeRespuesta: Message = {
+        id: nuevoIdentificador,
+        role: 'assistant',
+        type: 'text',
+        content: saludo,
+      };
+      return [...anteriores, mensajeRespuesta];
+    });
+    setValorEntrada('');
+  };
+
   // Envía un mensaje nuevo escrito por el usuario y vacía el campo de entrada.
   const manejarEnvio = async (texto: string) => {
     const mensaje = texto.trim();
     if (!mensaje || solicitudActiva.current) return;
     if (isGuest) {
       setMostrarModalAutenticacion(true);
+      return;
+    }
+    // Si el mensaje es un saludo simple, responder localmente sin llamar al backend.
+    if (esSaludoSimple(mensaje)) {
+      setValorEntrada('');
+      responderSaludoLocal();
       return;
     }
     setValorEntrada('');

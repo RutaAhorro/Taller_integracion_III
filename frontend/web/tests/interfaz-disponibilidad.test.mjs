@@ -134,6 +134,7 @@ const { default: Profile } = await cargarComponente(
   "../src/features/autenticacion/Profile.tsx",
   {
     ...dependenciasComunes,
+    "@/app/routes": crearModulo('export const ROUTES = { CATALOGO: "/dashboard", LOGIN: "/login" };'),
     "@/features/autenticacion/useAuth": urlSesionPerfil,
     "@/features/autenticacion/tipos": crearModulo(
       'export const PLAN_PREMIUM = "premium";',
@@ -159,7 +160,7 @@ const vistaTopNav = await cargarComponente("../src/layouts/TopNav.tsx", {
   ),
   "@/features/catalogo/CartContext": urlCarrito,
   "@/app/routes": crearModulo(
-    'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route" };',
+    'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route", CHAT: "/chat", ADMIN: "/admin" };',
   ),
 });
 const { TopNav } = vistaTopNav;

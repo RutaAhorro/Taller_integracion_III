@@ -46,7 +46,7 @@ export function AuthPanel() {
           </Link>
         </div>
 
-        <div className="rounded-xl border-4 border-border bg-background p-6 shadow-[8px_8px_0px_var(--color-border)] sm:p-8">
+        <div className="rounded-xl border-2 border-border bg-background p-6 shadow-[8px_8px_0px_var(--color-border)] sm:p-8">
           <EncabezadoFormulario title="Bienvenido a RutaAhorro" subtitle="Inicia sesión con tu cuenta de Google para guardar listas y comparar precios." />
 
           {errorAutenticacion && <AvisoErrorAutenticacion message={errorAutenticacion} />}
@@ -72,7 +72,7 @@ export function AuthPanel() {
 
           <p className="mt-5 text-center text-xs text-muted-foreground">
             Al continuar aceptas los{" "}
-            <Link to="/terminos" target="_blank" className="text-primary font-medium underline-offset-4 hover:underline">
+            <Link to="/terminos" target="_blank" rel="noopener noreferrer" className="text-primary font-medium underline-offset-4 hover:underline">
               Términos y Condiciones
             </Link>
           </p>

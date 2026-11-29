@@ -28,10 +28,15 @@ const dependencias = {
   '@/features/catalogo/formatters': crearModulo(`
     export const formatearCategoria = (categoria) => String(categoria ?? '');
   `),
+  '@/app/routes': crearModulo(`
+    export const ROUTES = { CATALOGO: '/dashboard', LISTAS: '/listas', RUTA: '/route', CHAT: '/chat', ADMIN: '/admin' };
+  `),
 };
 let fuente = await readFile(new URL('../src/layouts/Sidebar.tsx', import.meta.url), 'utf8');
 for (const [nombre, ruta] of Object.entries(dependencias)) {
-  fuente = fuente.replaceAll(`from '${nombre}'`, `from '${ruta}'`);
+  fuente = fuente
+    .replaceAll(`from '${nombre}'`, `from '${ruta}'`)
+    .replaceAll(`from "${nombre}"`, `from "${ruta}"`);
 }
 const { outputText } = ts.transpileModule(fuente, {
   compilerOptions: {

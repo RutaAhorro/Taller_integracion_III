@@ -1,6 +1,7 @@
 // Reúne navegación y filtros: categorías y facetas de supermercados recibidas de Catálogo.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { ROUTES } from '@/app/routes'
 
 import {
   Flame,
@@ -75,7 +76,6 @@ function TituloSeccion({ children }: { children: string }) {
 // Describe el control común de destacados y supermercados.
 type PropiedadesBotonFiltro = { icon: LucideIcon; label: string; active: boolean; onClick: () => void; disabled?: boolean }
 
-// Conserva una presentación común para las opciones con icono.
 function BotonFiltro({ icon: Icono, label, active, onClick, disabled = false }: PropiedadesBotonFiltro) {
   return (
     <button
@@ -92,7 +92,7 @@ function BotonFiltro({ icon: Icono, label, active, onClick, disabled = false }: 
   )
 }
 
-// Carga categorías reales y ofrece los filtros sin mantener una clasificación fija.
+// Cargar categorías reales y ofrecer los filtros sin mantener una clasificación fija.
 export function SideBar({
   open,
   onClose,
@@ -206,9 +206,7 @@ export function SideBar({
         aria-label="Menú de filtros"
         aria-hidden={!open}
         inert={!open}
-        className={`fixed inset-y-0 left-0 z-[9999] flex w-[19rem] max-w-[85vw] flex-col border-r border-border bg-card shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-[9999] flex w-[19rem] max-w-[85vw] flex-col border-r border-border bg-card ${open ? 'translate-x-0' : '-translate-x-full'} ${open ? 'shadow-2xl' : 'shadow-none'}`}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
@@ -232,16 +230,20 @@ export function SideBar({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              onResetFilters()
-              navegar('/dashboard')
-              onClose()
-            }}
-          >
-            Limpiar filtros
-          </Button>
+          {(activeMarket || activeCategory) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onResetFilters()
+                onClose()
+              }}
+              className="w-full justify-center rounded-lg"
+            >
+              Limpiar filtros
+            </Button>
+          )}
+          {/* 1) Navegación principal: Inicio, Listas, Ruta y Chat IA */}
           <nav aria-label="Navegación">
             <ul className="flex flex-col gap-1">
               <li>
@@ -257,9 +259,46 @@ export function SideBar({
                   Inicio (Ver todo)
                 </Link>
               </li>
+              <li>
+                <Link
+                  to={ROUTES.LISTAS}
+                  onClick={() => {
+                    onSelectCategory("")
+                    onClose()
+                  }}
+                  className={claseEnlaceNavegacion(pathname === ROUTES.LISTAS && !activeCategory, 'font-medium')}
+                >
+                  <Map className="h-4.5 w-4.5" aria-hidden="true" />
+                  Listas
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={ROUTES.RUTA}
+                  onClick={() => {
+                    onSelectCategory("")
+                    onClose()
+                  }}
+                  className={claseEnlaceNavegacion(pathname === ROUTES.RUTA && !activeCategory, 'font-medium')}
+                >
+                  <MapPin className="h-4.5 w-4.5" aria-hidden="true" />
+                  Ruta
+                </Link>
+              </li>
+              {enlacesHerramientas
+                .filter((enlace) => enlace.to !== ROUTES.LISTAS)
+                .map((enlace) => (
+                  <li key={enlace.to}>
+                    <Link to={enlace.to} onClick={onClose} className={claseEnlaceNavegacion(pathname.startsWith(enlace.to), 'font-medium')}>
+                      <enlace.icon className="h-4.5 w-4.5" aria-hidden="true" />
+                      {enlace.label}
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </nav>
 
+          {/* 2) Destacados */}
           <nav aria-label="Destacados">
             <TituloSeccion>Destacados</TituloSeccion>
             <ul className="flex flex-col gap-1">
@@ -276,40 +315,7 @@ export function SideBar({
             </ul>
           </nav>
 
-          <nav aria-label="Categorías">
-            <TituloSeccion>Categorías</TituloSeccion>
-            {cargandoCategoriasActivas && <p role="status" className="px-2 text-sm text-muted-foreground">Cargando categorías…</p>}
-            {errorCategoriasActivas && (
-              <div role="alert" className="px-2 text-sm">
-                <p>No se pudieron cargar las categorías.</p>
-                <button type="button" className="underline" onClick={alReintentarCategoriasActivas}>Reintentar</button>
-              </div>
-            )}
-            {!cargandoCategoriasActivas && !errorCategoriasActivas && categoriasVisibles.length === 0 && (
-              <p className="px-2 text-sm text-muted-foreground">No hay categorías disponibles.</p>
-            )}
-            <ul className="flex flex-col gap-0.5">
-              {categoriasVisibles.map((categoria) => {
-                const seleccion = `${PREFIJO_CATEGORIA}${categoria}`
-                const activa = activeCategory === seleccion
-                return (
-                  <li key={categoria}>
-                    <button
-                      type="button"
-                      aria-pressed={activa}
-                      onClick={() => manejarSeleccionCategoria(activa ? '' : seleccion)}
-                      className={`flex w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
-                        activa ? 'bg-accent text-primary font-bold' : 'text-muted-foreground hover:bg-accent hover:text-primary'
-                      }`}
-                    >
-                      {formatearCategoria(categoria)}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </nav>
-
+          {/* 3) Supermercados */}
           <nav aria-label="Supermercados">
             <TituloSeccion>Supermercados</TituloSeccion>
             <p className="px-2 pb-2 text-xs text-muted-foreground">Cadenas con productos en stock para los filtros actuales.</p>
@@ -356,19 +362,47 @@ export function SideBar({
             </ul>
           </nav>
 
-          <nav aria-label="Asistente IA">
-            <TituloSeccion>Herramientas IA</TituloSeccion>
-            <ul className="flex flex-col gap-1">
-              {enlacesHerramientas.map((enlace) => (
-                <li key={enlace.to}>
-                  <Link to={enlace.to} onClick={onClose} className={claseEnlaceNavegacion(pathname.startsWith(enlace.to), 'font-medium')}>
-                    <enlace.icon className="h-4.5 w-4.5" aria-hidden="true" />
-                    {enlace.label}
-                  </Link>
-                </li>
-              ))}
+          {/* 4) Categorías en detalles colapsable */}
+          <details className="group">
+            <summary className="flex items-center justify-between px-2 py-2 cursor-pointer font-medium text-muted-foreground hover:text-foreground transition-colors">
+              Categorías <span className="text-xs font-normal text-muted-foreground transition-colors group-open:text-foreground">{categoriasVisibles.length}</span>
+            </summary>
+            <div className="flex flex-col gap-2 mt-2">
+              {cargandoCategoriasActivas && (
+                <p role="status" className="px-2 text-sm text-muted-foreground">Cargando categorías…</p>
+              )}
+              {errorCategoriasActivas && (
+                <div role="alert" className="px-2 text-sm">
+                  <p>No se pudieron cargar las categorías.</p>
+                  <button type="button" className="underline" onClick={alReintentarCategoriasActivas}>Reintentar</button>
+                </div>
+              )}
+              {!cargandoCategoriasActivas && !errorCategoriasActivas && categoriasVisibles.length === 0 && (
+                <p role="status" className="px-2 text-sm text-muted-foreground">No hay categorías disponibles.</p>
+              )}
+              <ul className="flex flex-col gap-0.5 mt-2">
+                {categoriasVisibles.map((categoria) => {
+                  const seleccion = `${PREFIJO_CATEGORIA}${categoria}`
+                  const activa = activeCategory === seleccion
+                  return (
+                    <li key={categoria}>
+                      <button
+                        type="button"
+                        aria-pressed={activa}
+                        onClick={() => manejarSeleccionCategoria(activa ? '' : seleccion)}
+                        className={`flex w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                          activa ? 'bg-accent text-primary font-bold' : 'text-muted-foreground hover:bg-accent hover:text-primary'}
+                        }`}
+                      >
+                        {formatearCategoria(categoria)}
+                      </button>
+                    </li>
+                  )
+                })
+              }
             </ul>
-          </nav>
+            </div>
+          </details>
         </div>
 
         <div className="border-t border-border px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] space-y-3">

@@ -17,7 +17,7 @@ export default function BottomNav({ active }: PropiedadesNavegacionInferior) {
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border pb-safe z-50">
+    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border pb-[env(safe-area-inset-bottom,0px)] z-50">
       <nav className="flex items-center justify-around px-2 h-16 max-w-lg mx-auto">
         {elementosNavegacion.map(elemento => {
           const estaActivo = active === elemento.id;

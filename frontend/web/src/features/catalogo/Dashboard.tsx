@@ -60,6 +60,14 @@ const LIMITE_CONSULTA_PORTADA = 24
 const CANTIDAD_SKELETONS_PORTADA = 5
 const DESPLAZAMIENTO_CATEGORIAS_PX = 280
 
+// Categorías cotidianas que deben aparecer primero en el carrusel.
+// Se normaliza comparando minúsculas sin acentos para coincidencia case-insensitive.
+const CATEGORIAS_PRIORITARIAS = [
+  'despensa', 'lácteos', 'leche', 'frutas y verduras',
+  'carnes y pescados', 'panadería y pastelería',
+  'arroz y legumbres', 'pastas y salsas', 'bebidas', 'huevos', 'aseo y limpieza',
+]
+
 /** Conserva una muestra representativa de cada categoría sin repetir nombres. */
 function seleccionarRepresentativos(productos: Producto[], maximo: number = MAXIMO_REPRESENTATIVOS): Producto[] {
   const vistosPorNombre = new Set<string>()
@@ -187,6 +195,24 @@ function iconoParaCategoria(slug: string) {
   return LayoutGrid
 }
 
+/** Ordena categorías poniendo las prioritarias al inicio (match normalizado case-insensitive),
+ *  y el resto en orden alfabético puro. Evita que empiecen por "Accesorios aseo" o "Ambientadores". */
+function ordenarCategorias(categorias: string[]): string[] {
+  const unicas = Array.from(new Set(categorias.map(c => c.trim().toLowerCase())))
+  const prioritarias: string[] = []
+  const restantes: string[] = []
+  for (const cat of unicas) {
+    const normalizado = cat.toLowerCase()
+    if (CATEGORIAS_PRIORITARIAS.includes(normalizado)) {
+      prioritarias.push(cat)
+    } else {
+      restantes.push(cat)
+    }
+  }
+  restantes.sort((a, b) => a.localeCompare(b))
+  return [...prioritarias, ...restantes]
+}
+
 export default function Page() {
   const {
     query,
@@ -265,8 +291,8 @@ export default function Page() {
   const [intentoPortada, setIntentoPortada] = useState(0)
   const referenciaCategorias = useRef<HTMLElement>(null)
 
-  const categoriasPortada = (categorias ?? []).filter(
-    (categoria) => categoria.trim().toLowerCase() !== CATEGORIA_OCULTA,
+  const categoriasPortada = ordenarCategorias(
+    (categorias ?? []).filter((categoria) => categoria.trim().toLowerCase() !== CATEGORIA_OCULTA),
   )
 
   const desplazarCategorias = (direccion: number) => {
@@ -442,7 +468,7 @@ export default function Page() {
                         Explorar todo
                       </button>
                     </div>
-                    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/60 pt-4 text-xs font-medium text-muted-foreground">
+                    <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                       <div className="flex items-center gap-1.5">
                         <Tag className="h-4 w-4 text-primary" />
                         <span>Precios reales actualizados</span>
@@ -459,6 +485,9 @@ export default function Page() {
                         <ShoppingBasket className="h-4 w-4 text-primary" />
                         <span>Marcas propias para ahorrar</span>
                       </div>
+                    </div>
+                    <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>1. Busca productos · 2. Agrégalos al carrito · 3. Calcula tu ruta</span>
                     </div>
                   </>
                 )}
@@ -494,7 +523,7 @@ export default function Page() {
                     </button>
                     <nav
                       ref={referenciaCategorias}
-                      className="flex flex-1 min-w-0 items-stretch gap-1.5 overflow-x-auto scrollbar-hide"
+                      className="flex flex-1 min-w-0 items-stretch gap-1.5 overflow-x-auto pr-8 scrollbar-hide"
                       aria-label="Categorías del catálogo"
                     >
                       <button

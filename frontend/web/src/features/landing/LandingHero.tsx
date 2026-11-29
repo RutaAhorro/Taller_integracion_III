@@ -9,13 +9,11 @@ export function LandingHero() {
     <section className="relative py-20 overflow-hidden">
       <div className="max-w-[1300px] mx-auto px-4 md:px-6 grid grid-cols-1 md:grid-cols-[1.1fr_1fr] gap-[3rem] md:gap-[4rem] items-center relative z-10">
         <div>
-          <h1 className="font-['Fredoka'] italic text-[2.25rem] md:text-[clamp(2.25rem,4.5vw,3.5rem)] font-bold text-foreground leading-[1.1] md:leading-[1.08] mb-4 md:mb-6 tracking-[-0.01em]">
+          <h1 className="font-display italic text-[2.25rem] md:text-[clamp(2.25rem,4.5vw,3.5rem)] font-bold text-foreground leading-[1.1] md:leading-[1.08] mb-4 md:mb-6 tracking-[-0.01em]">
             Compra para tu hogar <em className="italic text-brand-dark bg-gradient-to-b from-transparent from-60% to-[var(--landing-amber)] to-60% px-[0.15em] rounded-sm [box-decoration-break:clone]">sin pagar de más</em> por el traslado.
           </h1>
           <p className="text-[1.0625rem] leading-[1.65] text-muted-foreground max-w-[34rem] mb-8">
-            Nuestra propuesta es comparar precios y estimar el traslado para ayudarte
-            a elegir <strong className="font-bold text-foreground">dónde comprar</strong>.
-            Esta portada muestra ejemplos; la integración de recetas, listas y rutas sigue en desarrollo.
+            Compara precios reales en supermercados de Temuco, arma tu carrito y obtén la ruta más conveniente.
           </p>
           <div className="flex flex-col sm:flex-row gap-[0.875rem] mb-8">
             <Link className={buttonVariants({ size: 'lg' }) + ' w-full sm:w-auto justify-center'} to="/dashboard">
