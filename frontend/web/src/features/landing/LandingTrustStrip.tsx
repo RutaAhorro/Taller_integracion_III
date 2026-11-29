@@ -9,7 +9,7 @@ export function LandingTrustStrip() {
         <div className="flex justify-around flex-wrap gap-[1.5rem] text-center">
           {datosPortada.metrics.map((metrica, indice) => (
             <div key={indice} className="flex items-center gap-[0.75rem]">
-              <div className="font-['Fredoka'] text-[1.75rem] font-bold text-[var(--landing-amber)] leading-none">{metrica.num}</div>
+              <div className="font-display text-[1.75rem] font-bold text-[var(--landing-amber)] leading-none">{metrica.num}</div>
               <div className="text-[0.75rem] text-left leading-[1.35] opacity-85">
                 {metrica.lines[0]}<br />{metrica.lines[1]}
               </div>

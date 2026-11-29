@@ -11,7 +11,7 @@ export function LandingSavings() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[2rem] md:gap-[3rem] items-center bg-card border-2 border-border rounded-[var(--radius)] p-[2rem] md:p-[3rem] shadow-[8px_8px_0_var(--color-border)]">
           <div>
             <span className="inline-block text-[0.6875rem] font-bold tracking-[0.18em] uppercase text-brand-dark px-[0.85rem] py-[0.35rem] bg-[var(--landing-amber-soft)] border-2 border-[var(--landing-amber)] rounded-full mb-[1rem]">Ejemplo ilustrativo</span>
-            <h2 className="font-['Fredoka'] text-[1.75rem] md:text-[clamp(1.5rem,2.8vw,2rem)] font-bold text-foreground mb-[1rem] leading-[1.15]">El ahorro que sientes en el bolsillo</h2>
+            <h2 className="font-display text-[1.75rem] md:text-[clamp(1.5rem,2.8vw,2rem)] font-bold text-foreground mb-[1rem] leading-[1.15]">El ahorro que sientes en el bolsillo</h2>
             <p className="text-muted-foreground mb-[1.5rem] leading-[1.6]">
               Imagina una compra semanal de 8 productos en Temuco.
               Estas cifras ilustran cómo podría influir el traslado; no provienen de una compra real.

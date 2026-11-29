@@ -1,7 +1,8 @@
 // Consulta el producto seleccionado y muestra precios e historial recibidos del backend.
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { ROUTES } from '@/app/routes'
 import { useEffect, useState } from 'react'
-import { PackageCheck, ShoppingCart, Store, Tag } from 'lucide-react'
+import { ArrowLeft, PackageCheck, ShoppingCart, Store, Tag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatPrice, calculateDiscountPct, formatearCategoria, formatearUnidad } from '@/features/catalogo/formatters'
 import { getProductDetail, getProducts } from '@/features/catalogo/products-api'
@@ -86,10 +87,17 @@ export default function ProductDetail() {
   const unidadVisible = formatearUnidad(producto.unit)
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 pb-32 sm:pb-6 md:px-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 pb-44 sm:pb-12 md:px-6">
+
+      <div className="flex items-center gap-3 mb-4">
+        <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium hover:underline rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
+          <ArrowLeft className="h-4 w-4" />
+          Volver al catálogo
+        </Link>
+      </div>
 
       <div className="flex flex-1 flex-col gap-6 md:flex-row md:items-center lg:gap-10">
-        <section className="flex w-full md:w-5/12 flex-col items-center justify-center overflow-hidden rounded-3xl border border-border bg-secondary/50 p-6 shadow-inner">
+        <section className="flex w-full md:w-5/12 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-card p-6 shadow-[4px_4px_0px_var(--color-border)]">
           <div className="relative aspect-square w-full max-w-[200px] lg:max-w-[260px]">
             {porcentajeDescuento > 0 && (
               <span className="hidden sm:inline-block absolute left-0 top-0 z-10 rounded-lg bg-discount px-3 py-1.5 text-sm font-bold text-discount-foreground shadow-sm">
@@ -116,7 +124,7 @@ export default function ProductDetail() {
             <p className="text-sm font-medium tracking-widest text-primary uppercase">
               {producto.brand}
             </p>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
               {producto.name}
             </h1>
             {unidadVisible !== null && (
@@ -150,7 +158,7 @@ export default function ProductDetail() {
             )}
           </div>
 
-          <div className="mb-8 grid grid-cols-1 gap-3 rounded-2xl border border-border bg-muted/40 p-4 text-sm sm:grid-cols-2">
+          <div className="mb-8 grid gap-3 rounded-2xl border-2 border-border bg-card p-4 text-sm sm:grid-cols-2">
             <div className="flex items-start gap-2">
               <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <div>

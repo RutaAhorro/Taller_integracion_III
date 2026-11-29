@@ -129,6 +129,9 @@ export function AdminLayout({ children }: PropiedadesDisenoAdmin) {
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.15em] text-muted-foreground">Panel de control</p>
                 <h1 className="text-lg font-bold md:text-xl">Administración</h1>
+                <Link to={ROUTES.CATALOGO} className="mt-1 text-sm font-medium text-primary hover:underline">
+                  Volver a la app
+                </Link>
               </div>
             </div>
             <button

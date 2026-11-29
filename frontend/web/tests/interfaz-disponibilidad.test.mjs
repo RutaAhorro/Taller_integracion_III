@@ -134,6 +134,7 @@ const { default: Profile } = await cargarComponente(
   "../src/features/autenticacion/Profile.tsx",
   {
     ...dependenciasComunes,
+    "@/app/routes": crearModulo('export const ROUTES = { CATALOGO: "/dashboard", LOGIN: "/login" };'),
     "@/features/autenticacion/useAuth": urlSesionPerfil,
     "@/features/autenticacion/tipos": crearModulo(
       'export const PLAN_PREMIUM = "premium";',
@@ -154,12 +155,13 @@ const vistaTopNav = await cargarComponente("../src/layouts/TopNav.tsx", {
       return createElement("button", propiedades, children);
     }
   `),
+  "@/features/autenticacion/roles": crearModulo("export const ROLE_ADMIN = 'admin'; export const normalizeRole = (rol) => String(rol ?? '').trim().toLowerCase();"),
   "@/features/autenticacion/useAuth": crearModulo(
-    'export const useAuth = () => ({ user: { id: "cuenta" }, logout: async () => {}, isLoggingOut: false });',
+    'export const useAuth = () => ({ user: { id: "cuenta" }, isGuest: false, logout: async () => {}, isLoggingOut: false });',
   ),
   "@/features/catalogo/CartContext": urlCarrito,
   "@/app/routes": crearModulo(
-    'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route" };',
+    'export const ROUTES = { HOME: "/", CATALOGO: "/dashboard", LOGIN: "/login", LISTAS: "/listas", RUTA: "/route", CHAT: "/chat", ADMIN: "/admin" };',
   ),
 });
 const { TopNav } = vistaTopNav;

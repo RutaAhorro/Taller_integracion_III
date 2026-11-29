@@ -1,5 +1,5 @@
 // Vista del asistente: presenta mensajes de la API y delega las solicitudes en useChatbot.
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Trash2,
   User, Bot, X, ShieldAlert, Info, Send, ShoppingCart, Package, RotateCcw
@@ -19,7 +19,7 @@ const MAXIMO_PRODUCTOS_VISIBLES = 6;
 const SUGERENCIAS = [
   'Busco leche por menos de $2.000',
   '¿Qué arroz está disponible?',
-  'Busco harina de almendras',
+  'Busco fideos o pasta',
 ];
 
 // Convierte una recomendación del asistente al producto del catálogo para el carrito.
@@ -35,13 +35,13 @@ function aProductoCarrito(producto: ProductoRecomendadoChat): UiProduct {
     originalPrice: producto.precioNormal,
     supermarketId: slugifyMarket(producto.supermercado),
     supermarketName: producto.supermercado || undefined,
-    inStock: producto.enStock,
+    inStock: producto.enStock ?? true,
   };
 }
 
 export default function Chatbot() {
   const navegar = useNavigate();
-  const { addToCart } = useCart();
+  const { totalItems, addToCart, setIsCartOpen } = useCart();
   const [mensajesExpandidos, setMensajesExpandidos] = useState<Record<string, boolean>>({});
   const [imagenesRotas, setImagenesRotas] = useState<Record<string, boolean>>({});
 
@@ -60,6 +60,18 @@ export default function Chatbot() {
   // Solo el último error ofrece reintento: reenviar uno antiguo desordenaría la conversación.
   const identificadorUltimoMensaje = messages.at(-1)?.id;
 
+  // Cerrar modal con tecla Escape
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!showAuthModal) return;
+      if (event.key === 'Escape') {
+        setShowAuthModal(false);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showAuthModal, setShowAuthModal]);
+
   return (
     <div className="flex-1 flex flex-col bg-background text-foreground overflow-hidden relative">
       <header className="flex-none flex items-center justify-between px-4 py-2 bg-card border-b border-border shadow-sm z-10">
@@ -68,11 +80,21 @@ export default function Chatbot() {
             <Bot className="h-5 w-5 text-primary-foreground"/>
           </div>
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <h1 className="font-semibold text-sm sm:text-base leading-tight">Chef & Shopper IA</h1>
+            <h1 className="font-semibold font-display text-sm sm:text-base leading-tight">Chef & Shopper IA</h1>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {totalItems > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground rounded-full hover:brightness-110 transition-all cursor-pointer"
+              title="Ver carrito y calcular ruta"
+            >
+              Ver carrito y calcular ruta
+            </button>
+          )}
           <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
             <button onClick={handleClear} className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors cursor-pointer" title="Vaciar chat">
               <Trash2 className="h-4 w-4"/>
@@ -87,7 +109,7 @@ export default function Chatbot() {
             <div key={mensaje.id} className={cn("flex gap-2.5 sm:gap-3", mensaje.role === 'user' ? "justify-end" : "justify-start")}>
               
               {mensaje.role === 'assistant' && (
-                <div className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-primary text-primary-foreground border-2 border-border shadow-[3px_3px_0px_var(--color-border)] mt-1">
+                <div className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-primary text-primary-foreground border-2 border-border shadow-[4px_4px_0px_var(--color-border)] mt-1">
                   <Bot className="h-5 w-5"/>
                 </div>
               )}
@@ -203,9 +225,7 @@ export default function Chatbot() {
                 {mensaje.type === 'welcome' && (
                   <div className="space-y-4">
                     <p className="leading-relaxed">
-                      ¡Hola! Puedes consultar productos del catálogo y pedir recomendaciones de compra.
-                      Cuando el asistente recomienda productos, verás tarjetas con acceso a la ficha y al carrito.
-                      El chat todavía no guarda ingredientes ni calcula rutas.
+                      ¡Hola! Consulta productos del catálogo o pide ideas de compra. Agrégalos directo a tu carrito y calcula tu ruta en un clic.
                     </p>
                     <div className="flex flex-col gap-2 mt-4">
                       {SUGERENCIAS.map((sugerencia) => (
@@ -279,13 +299,13 @@ export default function Chatbot() {
       </div>
 
       {showAuthModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div className="relative bg-card border border-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 text-center space-y-4">
               <div className="mx-auto w-12 h-12 bg-primary rounded-full flex items-center justify-center mb-2">
                 <ShieldAlert className="h-6 w-6 text-primary-foreground"/>
               </div>
-              <h2 className="text-xl font-bold text-foreground">
+              <h2 className="text-xl font-bold text-foreground" id="modal-title">
                 Inicia sesión para consultar al Asistente IA
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
@@ -302,7 +322,9 @@ export default function Chatbot() {
               </div>
             </div>
             <button 
+              type="button"
               onClick={() => setShowAuthModal(false)}
+              aria-label="Cerrar"
               className="absolute top-4 right-4 p-1 rounded-full text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="h-5 w-5"/>

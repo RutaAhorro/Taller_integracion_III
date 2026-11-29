@@ -21,8 +21,7 @@ export function AuthVisual() {
             Descubre la ruta más barata para tus compras
           </h1>
           <p className="mt-5 max-w-sm text-base leading-relaxed opacity-80">
-            Consulta productos del catálogo y organiza tus listas de compras.
-            La integración del cálculo de rutas está en desarrollo.
+            Consulta productos del catálogo, organiza tus listas y calcula la ruta más conveniente.
           </p>
         </div>
 
@@ -32,7 +31,7 @@ export function AuthVisual() {
         <span>Proyecto académico en desarrollo</span>
         <span className="size-1.5 rounded-full bg-primary-foreground" />
         <Link to="/" className="hover:opacity-100 transition-opacity">
-          ¿Que ofrecemos?
+          ¿Qué ofrecemos?
         </Link>
       </footer>
     </div>

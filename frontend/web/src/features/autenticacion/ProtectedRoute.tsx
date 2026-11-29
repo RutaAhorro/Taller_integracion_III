@@ -35,12 +35,12 @@ export function ProtectedRoute({ roles }: { roles?: string[] }) {
   if (isGuest) {
     return (
       <div className="flex h-full min-h-[calc(100vh-4rem)] items-center justify-center p-4 bg-background">
-        <div className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="rounded-2xl border-2 border-border bg-card shadow-[6px_6px_0px_var(--color-border)] w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
           <div className="p-6 text-center space-y-4">
             <div className="mx-auto w-12 h-12 bg-primary rounded-full flex items-center justify-center mb-2">
               <ShieldAlert className="h-6 w-6 text-primary-foreground" />
             </div>
-            <h2 className="text-xl font-bold text-foreground">
+            <h2 className="font-display text-xl font-bold text-foreground">
               {soloPrivilegiados ? 'Acceso restringido' : 'Inicia sesión para acceder'}
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">

@@ -1,7 +1,8 @@
 // Muestra la cuenta de la sesión y limita el perfil al MVP.
-import { User, LogOut } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { User, LogOut, ArrowLeft } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/autenticacion/useAuth';
+import { ROUTES } from '@/app/routes';
 
 export default function Profile() {
     const { user, isGuest, logout, isLoggingOut } = useAuth();
@@ -15,12 +16,18 @@ export default function Profile() {
         <div className="flex flex-col bg-background font-sans text-foreground relative">
 
             <main className="p-4 pb-24 sm:px-8 sm:pt-8 md:pb-16 bg-background">
+                <div className="flex items-center gap-3 mb-4">
+                    <Link to={ROUTES.CATALOGO} className="flex items-center gap-1 text-sm font-medium hover:underline rounded-lg border border-border bg-card px-3 py-1.5 shadow-sm hover:bg-secondary/30 transition-colors">
+                        <ArrowLeft className="h-4 w-4" />
+                        Volver al catálogo
+                    </Link>
+                </div>
                 <div className="max-w-[1600px] mx-auto w-full mb-8">
-                    <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Perfil y Configuración</h1>
+                    <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground">Perfil y Configuración</h1>
                 </div>
 
                 <div className="max-w-[1600px] mx-auto w-full">
-                    <div className="bg-card border border-border rounded-3xl p-6 sm:p-10 shadow-sm space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="rounded-2xl border-2 border-border bg-card shadow-[4px_4px_0px_var(--color-border)] p-6 sm:p-10 space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
                                 <h2 className="text-2xl font-bold">Información de Cuenta</h2>
                                 
                                 {/* Mantiene fondo y texto del mismo par de colores para conservar el contraste del perfil. */}
