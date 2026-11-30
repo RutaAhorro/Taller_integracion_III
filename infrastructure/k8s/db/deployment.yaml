@@ -51,7 +51,7 @@ spec:
         - containerPort: 5432
         resources:
           limits:
-            cpu: 250m
+            cpu: 500m
             memory: 300Mi
           requests:
             cpu: 50m
@@ -67,4 +67,5 @@ spec:
           claimName: db-pvc
       - configMap:
           name: db-init-scripts
+          defaultMode: 0755
         name: db-init

@@ -10,10 +10,10 @@ services:
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Define una contraseña exclusiva para Identidad}
       SCRAPING_DB_PASSWORD: ${SCRAPING_DB_PASSWORD:?Define una contraseña exclusiva para coordinación}
       CATALOGO_DB_PASSWORD: ${CATALOGO_DB_PASSWORD:?Define una contraseña exclusiva para Catálogo}
-      # SUP-240: opcional; sin ella app_rutas queda sin LOGIN y el motor de rutas no arranca.
-      RUTAS_DB_PASSWORD: ${RUTAS_DB_PASSWORD:-}
+      # Contraseña del rol app_rutas para el motor de rutas.
+      RUTAS_DB_PASSWORD: ${RUTAS_DB_PASSWORD:?Define una contraseña exclusiva para Motor de rutas}
     ports:
-      - 5432:5432
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infrastructure/db:/docker-entrypoint-initdb.d
@@ -77,20 +77,12 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       CORS_ALLOWED_ORIGINS: ${IDENTIDAD_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
       # HTTP local; en Kubernetes se conserva el default Secure=true.
       IDENTIDAD_COOKIE_SECURE: ${IDENTIDAD_COOKIE_SECURE:-false}
+      AUTH_LOCAL_HABILITADO: ${AUTH_LOCAL_HABILITADO:-false}
       IDENTIDAD_TRUSTED_PROXIES: ${IDENTIDAD_GATEWAY_IP:-172.30.0.2}
-      # SUP-189: sin SMTP_USER/SMTP_PASS el correo queda deshabilitado; `log` sólo en desarrollo.
-      IDENTIDAD_CORREO_MODO: ${IDENTIDAD_CORREO_MODO:-}
-      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_TLS: ${SMTP_TLS:-}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
-      # SUP-184: página del frontend que recibe ?token= para restablecer la contraseña.
-      IDENTIDAD_URL_RESTABLECER: ${IDENTIDAD_URL_RESTABLECER:-http://localhost:3000/restablecer-contrasena}
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -122,6 +114,9 @@ services:
       DB_URL: postgres://app_catalogo:${CATALOGO_DB_PASSWORD:?}@db:5432/${DB_NAME}?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en el entorno local}
       CATALOGO_INTERNAL_TOKEN: ${CATALOGO_INTERNAL_TOKEN:?Define un token interno distinto de JWT_SECRET}
+      CATALOGO_CONSULTA_TOKEN: ${CATALOGO_CONSULTA_TOKEN:-}
+      CATALOGO_MAX_PRODUCTOS_CONSULTA: ${CATALOGO_MAX_PRODUCTOS_CONSULTA:-1000}
+      CATALOGO_DISPONIBILIDAD_ANTIGUEDAD_MAXIMA: ${CATALOGO_DISPONIBILIDAD_ANTIGUEDAD_MAXIMA:-2160h}
       CORS_ALLOWED_ORIGINS: ${CATALOGO_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
       DB_MAX_OPEN_CONNS: '10'
       DB_MAX_IDLE_CONNS: '5'
@@ -149,16 +144,27 @@ services:
           cpus: '0.5'
           memory: 256M
   motor_rutas:
-    # SUP-240: dueño de rutas.*. Opcional: `docker compose --profile rutas up -d`
-    # con RUTAS_DB_PASSWORD definido antes de crear el volumen de la base.
-    profiles: [rutas]
+    # Dueño de rutas.*: se levanta por defecto junto al resto del stack local.
     build:
       context: ./backend/motor_rutas
       dockerfile: Dockerfile
     environment:
-      RUTAS_DB_URL: postgres://app_rutas:${RUTAS_DB_PASSWORD:-}@db:5432/${DB_NAME}?sslmode=disable
+      RUTAS_DB_URL: postgres://app_rutas:${RUTAS_DB_PASSWORD:?Define una contraseña exclusiva para Motor de rutas}@db:5432/${DB_NAME}?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${RUTAS_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      # Consulta interna de disponibilidad y precios comparables contra Catálogo.
+      CATALOGO_INTERNAL_URL: http://catalogo:8080
+      CATALOGO_CONSULTA_TOKEN: ${CATALOGO_CONSULTA_TOKEN:?Define un token de consulta distinto de JWT_SECRET}
+      RUTAS_CATALOGO_TIMEOUT: ${RUTAS_CATALOGO_TIMEOUT:-5s}
+      RUTAS_RADIO_KM: ${RUTAS_RADIO_KM:-10}
+      RUTAS_MAX_SUCURSALES: ${RUTAS_MAX_SUCURSALES:-10}
+      RUTAS_MAX_PARADAS: ${RUTAS_MAX_PARADAS:-3}
+      RUTAS_MAX_ARTICULOS: ${RUTAS_MAX_ARTICULOS:-30}
+      RUTAS_FACTOR_DISTANCIA: ${RUTAS_FACTOR_DISTANCIA:-1.3}
+      RUTAS_UMBRAL_AHORRO: ${RUTAS_UMBRAL_AHORRO:-500}
+      # ORS alojado: clave solo en Motor, sin contenedor geográfico ni grafos locales.
+      RUTAS_ORS_URL: ${RUTAS_ORS_URL:-https://api.heigit.org}
+      RUTAS_ORS_API_KEY: ${RUTAS_ORS_API_KEY:-}
     depends_on:
       db: {condition: service_healthy}
     restart: unless-stopped
@@ -166,18 +172,18 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/_rutas/ready', timeout=2)"]
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8001/_rutas/ready]
       interval: 10s
       timeout: 3s
       retries: 3
-      start_period: 15s
+      start_period: 10s
     networks:
       microservices_net:
         aliases: [motor-rutas]
     deploy:
       resources:
-        reservations: {cpus: '0.1', memory: 64M}
-        limits: {cpus: '0.5', memory: 256M}
+        reservations: {cpus: '0.1', memory: 32M}
+        limits: {cpus: '0.5', memory: 128M}
   gateway:
     build:
       context: ./backend/gateway
@@ -188,11 +194,20 @@ services:
       SCRAPING_URL: http://control-scraping:8080
       CATALOGO_URL: http://catalogo:8080
       IDENTIDAD_URL: http://identidad-upstream:8080
-      # Vacío por defecto: el motor de rutas es opcional (perfil `rutas`) y los smokes
-      # exigen que /_gateway/dependencies esté sano. Con el perfil: http://motor-rutas:8001.
-      RUTAS_URL: ${RUTAS_URL:-}
+      # Motor de rutas (listas y artículos) e IA conversacional (chat): activos por defecto en Compose.
+      RUTAS_URL: ${RUTAS_URL:-http://motor-rutas:8001}
+      IA_URL: ${IA_URL:-http://ia-conversacional:8002}
       GATEWAY_LISTEN_ADDR: :8080
       GATEWAY_TRUSTED_PROXIES: ${GATEWAY_TRUSTED_PROXIES:-}
+      GATEWAY_KEEPALIVE_TIMEOUT: ${GATEWAY_KEEPALIVE_TIMEOUT:-30s}
+      GATEWAY_RESPONSE_HEADER_TIMEOUT: ${GATEWAY_RESPONSE_HEADER_TIMEOUT:-20s}
+      # Prefijos por dominio (mismos defaults que internal/config/config.go).
+      # Un formato inválido impide arrancar; el "/" final se recorta.
+      GATEWAY_IDENTIDAD_PREFIXES: ${GATEWAY_IDENTIDAD_PREFIXES:-/api/v1/auth,/api/v1/admin/usuarios,/api/v1/usuarios/me/direcciones}
+      GATEWAY_CATALOGO_PREFIXES: ${GATEWAY_CATALOGO_PREFIXES:-/api/v1/productos,/api/v1/admin/productos}
+      GATEWAY_RUTAS_PREFIXES: ${GATEWAY_RUTAS_PREFIXES:-/api/v1/listas,/api/v1/rutas}
+      GATEWAY_SCRAPING_PREFIXES: ${GATEWAY_SCRAPING_PREFIXES:-/api/v1/scraper,/swagger}
+      GATEWAY_IA_PREFIXES: ${GATEWAY_IA_PREFIXES:-/api/v1/chat}
     depends_on:
       control_scraping:
         condition: service_healthy
@@ -256,7 +271,7 @@ services:
       - redisdata:/data
     container_name: redis_broker
     ports:
-      - 6379:6379
+      - "127.0.0.1:6379:6379"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -271,6 +286,8 @@ services:
           cpus: '0.2'
           memory: 100M
   bot_discord:
+    # Opcional: requiere credenciales reales de Discord (`docker compose --profile bot up -d`).
+    profiles: [bot]
     build:
       context: ./backend/bot_discord
       dockerfile: Dockerfile
@@ -286,7 +303,7 @@ services:
       gateway:
         condition: service_healthy
     ports:
-      - 8081:8081
+      - "127.0.0.1:8081:8081"
     deploy:
       resources:
         limits:
@@ -305,7 +322,7 @@ services:
       - SCRAPER_API_URL=http://gateway:8080/api/v1/scraper/productos
       - SCRAPING_SERVICE_TOKEN=${SCRAPING_SERVICE_TOKEN:?Define un token de servicio para worker y bot}
       - SCRAPER_STATE_DIR=/var/lib/scraper
-      - SCRAPER_CATEGORY_DIR=/app/categories
+      - SCRAPER_CATEGORY_DIR=/app/research
       - SCRAPER_LEASE_MS=60000
       - SCRAPER_STATE_MIN_FREE_BYTES=67108864
       - SCRAPER_FAILED_RETENTION_SECONDS=86400
@@ -337,6 +354,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
       IA_CORS_ALLOWED_ORIGINS: ${IA_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
       CATALOGO_INTERNAL_URL: http://catalogo:8080
+      CATALOGO_CONSULTA_TOKEN: ${CATALOGO_CONSULTA_TOKEN:-}
+      # Búsqueda dirigida en Catálogo (`?q=`) por palabra clave o ingrediente.
+      IA_CATALOGO_BUSQUEDA_LIMITE: ${IA_CATALOGO_BUSQUEDA_LIMITE:-100}
+      IA_CATALOGO_BUSQUEDA_MAX_CONSULTAS: ${IA_CATALOGO_BUSQUEDA_MAX_CONSULTAS:-12}
+      IA_CATALOGO_BUSQUEDA_CONCURRENCIA: ${IA_CATALOGO_BUSQUEDA_CONCURRENCIA:-4}
     depends_on:
       catalogo:
         condition: service_healthy
@@ -349,8 +371,16 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     networks:
-      - microservices_net
+      microservices_net:
+        aliases:
+          - ia-conversacional
     deploy:
       resources:
         limits:

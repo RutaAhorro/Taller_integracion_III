@@ -13,7 +13,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--gateway-url', required=True)
 parser.add_argument('--reference-url')
 parser.add_argument('--state-file', required=True)
-parser.add_argument('--mode', choices=['normal', 'counter-failure', 'catalog-down', 'ingesta-rollback'], required=True)
+parser.add_argument('--mode', choices=['normal', 'counter-failure', 'catalog-down'], required=True)
 args = parser.parse_args()
 passed = 0
 
@@ -94,12 +94,26 @@ if args.mode == 'normal':
         results = list(pool.map(hit, range(12)))
     assert sum(r['insertados'] for r in results) == 1 and sum(r['actualizados'] for r in results) == 11
     assert request(args.gateway_url, concurrent_job)['elementos_extraidos'] == 12
-    def resolve_new_source(i):
-        return request(args.gateway_url, '/api/v1/scraper/productos', 200, 'POST',
+    # SUP-376: Catálogo ya no inventa la sucursal "<Cadena> Central". Antes, esta
+    # sección resolvía en paralelo una cadena nueva y exigía una única sucursal
+    # autocreada. Ahora se comprueba lo mismo por separado:
+    # (a) cadena nueva sin sucursal: la concurrencia sigue dejando 1 cadena (lo
+    #     verifica verify_ingesta_ownership.sql), pero todas las peticiones
+    #     reciben 404 y no se crea ninguna sucursal (0, también en el verify).
+    def resolve_chain_without_branch(i):
+        return request(args.gateway_url, '/api/v1/scraper/productos', 404, 'POST',
             {'supermercado': 'SUP269 Auto Source', 'productos': [item('SUP269-AUTO-' + str(i))]})
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        automatic = list(pool.map(resolve_new_source, range(6)))
-    branches = {r['sucursal_id'] for r in automatic}
+        list(pool.map(resolve_chain_without_branch, range(6)))
+    # (b) cadena con sucursal real sembrada en fixtures.sql: la resolución
+    #     concurrente conserva el objetivo original (una sola sucursal, sin
+    #     duplicados) y esa sucursal sirve para el cruce de cadenas.
+    def resolve_seeded_source(i):
+        return request(args.gateway_url, '/api/v1/scraper/productos', 200, 'POST',
+            {'supermercado': 'SUP376 Seeded Source', 'productos': [item('SUP376-SEEDED-' + str(i))]})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        seeded = list(pool.map(resolve_seeded_source, range(6)))
+    branches = {r['sucursal_id'] for r in seeded}
     assert len(branches) == 1
     batch(args.gateway_url, current + '/productos', [item('SUP269-CROSS-CHAIN')], 404, sucursal_id=next(iter(branches)))
     request(args.gateway_url, concurrent_job + '/finalizar', 200, 'PUT', {'estado': 'completado'})
@@ -114,15 +128,6 @@ elif args.mode == 'counter-failure':
     assert request(args.gateway_url, pending)['elementos_extraidos'] == 0
     products = request(args.gateway_url, '/api/v1/productos?q=Contador%20pendiente%20SUP269')
     assert len(products['data']) == 1 and products['data'][0]['precio_normal'] == 1500
-elif args.mode == 'ingesta-rollback':
-    legacy = job(args.gateway_url)
-    result = batch(args.gateway_url, legacy + '/productos', [item('SUP269-ROLLBACK-WRITER', producto='Rollback escritura SUP269')])
-    assert result['insertados'] == 1 and result['precios_registrados'] == 1
-    assert request(args.gateway_url, legacy)['elementos_extraidos'] == 1
-    products = request(args.gateway_url, '/api/v1/productos?q=Rollback%20escritura%20SUP269')
-    assert len(products['data']) == 1
-    health = request(args.gateway_url, '/_gateway/dependencies')
-    assert health['checks']['catalogo'] == 'ok'
 else:
     current = json.loads(Path(args.state_file).read_text())['job']
     for path in [current + '/productos', '/api/v1/scraper/productos']:

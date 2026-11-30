@@ -1,42 +1,38 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { GoogleOAuthProvider } from '@react-oauth/google';
-import { ROUTES, MOCK_ROUTES } from '@/core/routes';
+// Define las rutas públicas y protegidas y reúne los proveedores de la aplicación.
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+} from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
+import { ROUTES } from "@/app/routes";
 
-// Layouts
-import { MainLayout } from '@/layouts/MainLayout';
-import { CartProvider } from '@/contexts/CartContext';
-import { ToastProvider } from '@/contexts/ToastContext';
-import { AuthProvider } from '@/contexts/AuthContext';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { ROLE_ADMIN, ROLE_COLABORADOR } from '@/lib/roles';
+// Estructuras compartidas de navegación y sesión.
+import { MainLayout } from "@/layouts/MainLayout";
+import { CartProvider } from "@/features/catalogo/CartContext";
+import { ToastProvider } from "@/components/ToastContext";
+import { AuthProvider } from "@/features/autenticacion/AuthContext";
+import { ProtectedRoute } from "@/features/autenticacion/ProtectedRoute";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ROLE_ADMIN } from "@/features/autenticacion/roles";
 
 // Sprint 1 — vistas funcionales
-import Home from '@/pages/Home';
-import Dashboard from '@/pages/Dashboard';
-import ProductDetail from '@/pages/ProductDetail';
-import Login from '@/pages/Login';
-import Onboarding from '@/pages/Onboarding';
-import Profile from '@/pages/Profile';
-import ShoppingLists from '@/pages/ShoppingLists';
-import NotFound from '@/pages/NotFound';
-import Terms from '@/pages/Terms';
+import Home from "@/features/landing/Home";
+import Dashboard from "@/features/catalogo/Dashboard";
+import ProductDetail from "@/features/catalogo/ProductDetail";
+import Login from "@/features/autenticacion/Login";
+import VerificarEmail from "@/features/autenticacion/VerificarEmail";
+import Profile from "@/features/autenticacion/Profile";
+import ShoppingLists from "@/features/listas/ShoppingLists";
+import NotFound from "@/pages/NotFound";
+import Terms from "@/pages/Terms";
 
-// Sprint 2+ — componentes ya construidos, envueltos como mock
-import Chatbot from '@/pages/Chatbot';
-import Crowdsourcing from '@/pages/Crowdsourcing';
-import RouteViewer from '@/pages/RouteViewer';
-import History from '@/pages/History';
-import MockShell from '@/pages/mocks/MockShell';
-import Planes from '@/pages/Planes';
-import AdminDashboard from '@/features/admin/AdminDashboard';
+// Vistas integradas o con estado explícito de no disponibilidad.
+import Chatbot from "@/features/chat/Chatbot";
+import RutaLista from "@/features/rutas/RutaLista";
+import AdminDashboard from "@/features/admin/AdminDashboard";
 
-const chatSprint = MOCK_ROUTES[ROUTES.CHAT];
-const colabSprint = MOCK_ROUTES[ROUTES.COLABORADOR];
-const rutaSprint = MOCK_ROUTES[ROUTES.RUTA];
-const histSprint = MOCK_ROUTES[ROUTES.HISTORIAL];
-
-const router = createBrowserRouter([
+const enrutador = createBrowserRouter([
   // ───────────────────────────────────────────────────────────
   // Grupo A: MainLayout (TopNav + SideBar + BottomNav)
   // Para vistas que se benefician del buscador y filtros por supermercado
@@ -47,22 +43,18 @@ const router = createBrowserRouter([
     children: [
       // Sprint 1
       { path: ROUTES.CATALOGO, element: <Dashboard /> },
-      { path: '/producto/:id', element: <ProductDetail /> },
+      { path: "/producto/:id", element: <ProductDetail /> },
 
       // Sprint 2+ (con SideBar disponible)
       {
         path: ROUTES.CHAT,
-        element: (
-          <MockShell sprint={chatSprint}>
-            <Chatbot />
-          </MockShell>
-        ),
+        element: <Chatbot />,
       },
     ],
   },
 
   // ───────────────────────────────────────────────────────────
-  // Grupo B: MainLayout (BottomNav + página con header propio + SideBar global) - PROTEGIDAS
+  // Grupo B: navegación compartida y páginas protegidas con cabecera propia.
   // ───────────────────────────────────────────────────────────
   {
     element: <MainLayout />,
@@ -73,47 +65,33 @@ const router = createBrowserRouter([
         children: [
           { path: ROUTES.PERFIL, element: <Profile /> },
           { path: ROUTES.LISTAS, element: <ShoppingLists /> },
-          { path: ROUTES.PLANES, element: <Planes /> },
           {
-            // SUP-256: /colaborador solo colaborador o admin.
-            element: <ProtectedRoute roles={[ROLE_COLABORADOR, ROLE_ADMIN]} />,
-            children: [
-              {
-                path: ROUTES.COLABORADOR,
-                element: (
-                  <MockShell sprint={colabSprint}>
-                    <Crowdsourcing />
-                  </MockShell>
-                ),
-              },
-            ],
+            path: ROUTES.PLANES,
+            element: <Navigate to={ROUTES.CATALOGO} replace />,
+          },
+          {
+            path: ROUTES.COLABORADOR,
+            element: <Navigate to={ROUTES.CATALOGO} replace />,
           },
           {
             path: ROUTES.RUTA,
-            element: (
-              <MockShell sprint={rutaSprint}>
-                <RouteViewer />
-              </MockShell>
-            ),
+            element: <RutaLista />,
           },
           {
             path: ROUTES.HISTORIAL,
-            element: (
-              <MockShell sprint={histSprint}>
-                <History />
-              </MockShell>
-            ),
+            element: <Navigate to={ROUTES.CATALOGO} replace />,
           },
-        ]
-      }
+        ],
+      },
     ],
   },
 
   // ───────────────────────────────────────────────────────────
-  // Grupo C: sin layout (pantalla completa)
+  // Grupo C: sin estructura compartida (pantalla completa).
   // ───────────────────────────────────────────────────────────
   { path: ROUTES.HOME, element: <Home />, errorElement: <ErrorBoundary /> },
   { path: ROUTES.LOGIN, element: <Login /> },
+  { path: ROUTES.VERIFICAR_EMAIL, element: <VerificarEmail /> },
   { path: ROUTES.TERMINOS, element: <Terms /> },
   {
     // SUP-256: /admin solo admin. Invitado ve acceso (ir a login);
@@ -122,33 +100,35 @@ const router = createBrowserRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { path: ROUTES.ADMIN, element: <AdminDashboard /> },
-      // SUP-280: alias /admin/metricas que abre el panel en la sección Métricas.
-      { path: ROUTES.ADMIN_METRICAS, element: <AdminDashboard /> },
+      {
+        path: ROUTES.ADMIN_METRICAS,
+        element: <Navigate to={ROUTES.ADMIN} replace />,
+      },
     ],
   },
-  { 
-    element: <ProtectedRoute />, 
-    children: [
-      { path: ROUTES.ONBOARDING, element: <Onboarding /> },
-    ]
+  {
+    path: ROUTES.ONBOARDING,
+    element: <Navigate to={ROUTES.CATALOGO} replace />,
   },
 
-  // Catch-all
-  { path: '*', element: <NotFound /> },
+  // Destino de las rutas no reconocidas.
+  { path: "*", element: <NotFound /> },
 ]);
 
 export default function AppRouter() {
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'your_google_client_id_here';
+  const idClienteGoogle =
+    import.meta.env.VITE_GOOGLE_CLIENT_ID || "your_google_client_id_here";
 
   return (
-    <GoogleOAuthProvider clientId={googleClientId}>
-      <AuthProvider>
-        <ToastProvider>
+    <GoogleOAuthProvider clientId={idClienteGoogle}>
+      {/* Los avisos de sesión permanecen visibles después de redirigir o limpiar la cuenta. */}
+      <ToastProvider>
+        <AuthProvider>
           <CartProvider>
-            <RouterProvider router={router} />
+            <RouterProvider router={enrutador} />
           </CartProvider>
-        </ToastProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </ToastProvider>
     </GoogleOAuthProvider>
   );
 }

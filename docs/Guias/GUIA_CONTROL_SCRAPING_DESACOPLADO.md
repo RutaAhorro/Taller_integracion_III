@@ -1,19 +1,14 @@
-# SUP-273: Control de scraping independiente
+# Control de scraping
 
-Parte del squash aprobado de SUP-272, `45aed821` (PR #99), en
-`develop-refactor`. La rama es
-`backend/refactor/sup-273-extraer-coordinacion-scraping-vmatus`.
-
-El último dominio de `backend/api` pasa a `backend/control_scraping` con módulo,
-binario, imagen, Deployment, Service y HPA propios. Se retira el servidor heredado,
-sus modelos globales y su Dockerfile. La herramienta de semillas se conserva en
-`backend/catalogo/cmd/seed_productos`; no se ejecuta al arrancar un servicio.
+Servicio `backend/control_scraping`: crea los trabajos de scraping, sigue su
+estado, los publica en Redis Streams mediante un outbox y entrega los
+resultados a Catálogo. Se extrajo del monolito en SUP-273 (PR #100).
 
 ```mermaid
 flowchart LR
   Web[Frontend y clientes] --> Gateway
   Bot --> Gateway
-  Worker[Worker Scrapy] -->|API existente: lotes y leases| Gateway
+  Worker[Scraper Go] -->|API existente: lotes y leases| Gateway
   Gateway -->|auth| Identidad
   Gateway -->|productos y administración| Catalogo[Catálogo]
   Gateway -->|scraper y health heredado| Control[Control de scraping]
@@ -50,20 +45,15 @@ cookies ni formatos de lote. La clave de lote y los namespaces Redis existentes
 se conservan. No hay migración de datos, cambio de cola ni vaciado de spools.
 
 Gateway usa `SCRAPING_URL=http://control-scraping:8080`. En el despliegue normal
-no necesita `BACKEND_URL` ni un servidor API residual. Sólo enruta prefijos
+no tiene respaldo hacia un servidor API residual (`BACKEND_URL` se retiró en SUP-386). Sólo enruta prefijos
 delimitados: `scrapertools` no pertenece a scraping. Los probes privados
 `/_scraping/live` y `/_scraping/ready` devuelven 404 desde Gateway.
 
 Un fallo de Control devuelve `scraping_unavailable` (502) o `scraping_timeout`
 (504), sin fallback ni reintento automático de una escritura. Identidad,
 Catálogo y readiness local de Gateway siguen atendiendo. `/_gateway/dependencies`
-añade `scraping`, `scraping_database`, `scraping_redis`; mantiene los alias de
-diagnóstico `backend`, `database`, `redis` por compatibilidad.
-
-`BACKEND_URL` queda como modo legado explícito para imágenes aprobadas anteriores.
-Los overrides históricos desactivan `SCRAPING_URL` y restauran los probes y
-credenciales que necesita cada imagen. No mezclar la imagen nueva con probes
-antiguos durante un rollback sin comprobar el destino.
+añade `scraping`, `scraping_database`, `scraping_redis`. Los alias `backend`,
+`database` y `redis` se retiraron en SUP-386.
 
 ## Datos, seguridad y ciclo de vida
 
@@ -104,8 +94,8 @@ está vacío, tiene menos de 32 caracteres, contiene espacios o coincide con
 `CATALOGO_INTERNAL_TOKEN`. Los probes no lo exigen. Swagger publica el contrato
 completo, así que sólo se sirve con `SCRAPING_SWAGGER_ENABLED=true` (Compose local
 y CI); en Kubernetes el ConfigMap lo deja en `false` y `/swagger` responde 404.
-Cualquier otro valor impide el arranque. El worker (incluidos
-los procesos Scrapy que lanza) y el bot leen el mismo `SCRAPING_SERVICE_TOKEN`.
+Cualquier otro valor impide el arranque. El Scraper Go y el bot
+leen el mismo `SCRAPING_SERVICE_TOKEN`.
 Permisos por usuario y cuotas siguen fuera de alcance.
 
 Errores internos, panics y errores del contexto devuelven 500 genérico, sin
@@ -140,50 +130,86 @@ los HPA al máximo suman `4*5 + 4*5 + 4*10 = 80` conexiones runtime. No es una
 medición de capacidad de PostgreSQL; hay que contar clientes administrativos.
 Gateway no tiene pool SQL. Las réplicas del worker conservan su política propia.
 
-Orden de corte para el operador:
+**Secret del token de servicio.** Control, el worker y el bot leen
+`scraping-service-secret` (clave `token`) y no arrancan sin él. Igual que
+`catalogo-internal-secret`, no se versiona: crearlo desde un archivo privado
+(`kubectl create secret generic scraping-service-secret --from-file=token=<archivo>`)
+con un valor de `openssl rand -hex 32` distinto del token interno de Catálogo.
+Desplegar Control junto con worker y bot: una versión sin token recibe 401.
 
-1. Registrar imágenes inmutables aprobadas, comprobar roles/grants de SUP-271,
-   Secrets existentes y orígenes reales del frontend. Provisionar el Secret
-   `scraping-service-secret` (clave `token`) antes del rollout: Control, worker
-   y bot lo referencian y no arrancan sin él. Igual que `catalogo-internal-secret`,
-   no se versiona; crearlo desde un archivo privado
-   (`kubectl create secret generic scraping-service-secret --from-file=token=<archivo>`)
-   con un valor de `openssl rand -hex 32` distinto del token interno de Catálogo.
-   Desplegar Control junto con worker y bot: una versión sin token recibe 401.
-2. Aplicar los manifiestos de Control y verificar readiness, permisos y conectividad
-   interna desde Gateway. Conservar temporalmente API SUP-272 durante este paso.
-3. Actualizar Gateway con SCRAPING_URL y retirar BACKEND_URL. Verificar el flujo
-   completo bot/worker → Gateway → Control → Catálogo y la confirmación final.
-4. Mantener sesiones de Identidad/Catálogo, probar independencia de fallos y
-   escalado de Control. No cambiar claves, colas, lotes activos ni spools.
-5. Retirar Deployment/api, HPA/api-hpa y Service/api-backend sólo después de
-   validar el corte. **No retirar Service/api**: sigue siendo alias de Gateway.
+## Programación de actualizaciones (SUP-366)
 
-## Rollback a SUP-272
+El CronJob `scraping-scheduler` de
+`infrastructure/k8s/control-scraping/cronjob.yaml` reemplaza el lanzamiento
+manual del bot para la actualización masiva diaria. Corre a las **03:00 de
+`America/Santiago`**, fuera del horario de mayor uso, sin detener Gateway,
+Control ni el worker: sólo encola trabajos en el outbox ya existente.
 
-En Compose, usar una imagen de API SUP-272 aprobada e inmutable:
+`spec.schedule` no admite variables de entorno ni referencias a ConfigMap, así
+que el horario vive literal en el manifiesto y se puede cambiar sin editar el
+archivo:
 
 ```bash
-export SUP273_LEGACY_API_IMAGE='ghcr.io/danirc2024/taller_integracion_iii-api@sha256:<digest-aprobado>'
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.scraping-rollback.yml \
-  up -d --no-deps control_scraping gateway
+kubectl patch cronjob scraping-scheduler -n <namespace> --type=merge \
+  -p '{"spec":{"schedule":"0 4 * * *","timeZone":"America/Santiago"}}'
 ```
 
-El override restaura el probe `/health`, desactiva SCRAPING_URL y apunta
-BACKEND_URL al proceso histórico. Conserva sólo el DSN de coordinación, el
-token interno y los servicios independientes de Identidad/Catálogo. No vuelve
-al monolito previo a esas extracciones.
+El script `programar_scraping.py` se monta desde
+`infrastructure/k8s/control-scraping/cronjob-configmap.yaml`. Para cada cadena
+del catálogo del bot crea un trabajo (`POST .../trabajos` con `cadena_id`) y
+encola su spider (`POST .../trabajos/{id}/ejecutar`). Llama al alias
+`http://api:8080/api/v1/scraper/trabajos`, es decir, Gateway, no directamente a
+Control: la NetworkPolicy de Control sólo acepta ingreso desde pods Gateway.
+La lista de cadenas y la URL base también están en ese ConfigMap, así que se
+pueden ajustar sin reconstruir imágenes.
 
-En Kubernetes, primero restaurar una imagen aprobada SUP-272 bajo el Deployment
-de Control, conservando app:control-scraping y sus Secrets. Cambiar startup y
-liveness exec a `/_api/live`, y readiness exec a `/health`; la imagen histórica
-no tiene `/_scraping/*`. Una vez Ready, configurar Gateway con SCRAPING_URL vacío
-y BACKEND_URL apuntando al mismo Service/control-scraping. Mantener IDENTIDAD_URL
-y CATALOGO_URL. Para volver al corte nuevo, restaurar imagen/probes nuevos y luego
-SCRAPING_URL. No hay rollback SQL ni ampliación de permisos.
+El manifiesto **no contiene secretos**: `SCRAPING_SERVICE_TOKEN` se inyecta con
+`secretKeyRef` desde `scraping-service-secret` (clave `token`), el mismo Secret
+que usa el bot y el worker. El script valida que exista antes de llamar y nunca
+lo escribe en logs.
 
-La imagen histórica también restaura su CORS/errores heredados. Este rollback
-es contingencia temporal; no trasladar esas debilidades al servicio nuevo.
+Para no romper la cuota del namespace ([2 GiB / 2000m / 20 pods](../Metricas/02_Escalado_y_recursos.md)):
+un solo pod efímero por ejecución, `concurrencyPolicy: Forbid`, `backoffLimit: 0`,
+`restartPolicy: Never`, límite de 900 s y requests/limits de `50m/64Mi` →
+`200m/128Mi`. `Forbid` evita solapar **Jobs del programador**, no las
+extracciones que éstos dejan encoladas: si un spider sigue corriendo al día
+siguiente, Control y el worker pueden tener varios trabajos en curso. La
+concurrencia de extracción la gobierna el worker, no este CronJob. No se
+reintenta automáticamente porque `POST /trabajos` no es idempotente: si una
+ejecución falla a mitad, revisa los trabajos creados antes de lanzar otra.
+
+Aplicación y comprobación:
+
+```bash
+kubectl apply -f infrastructure/k8s/control-scraping/cronjob-configmap.yaml
+kubectl apply -f infrastructure/k8s/control-scraping/cronjob.yaml
+kubectl get cronjob -l app=scraping-scheduler -n <namespace>
+# Ejecución manual de prueba, sin esperar al horario:
+kubectl create job --from=cronjob/scraping-scheduler scraping-scheduler-prueba -n <namespace>
+kubectl logs -l app=scraping-scheduler -n <namespace> --tail=100
+```
+
+El bot sigue disponible para lanzamientos puntuales; el CronJob cubre la
+programación diaria de RNF-03.
+
+Desde SUP-312, `catalogo-internal-secret` admite dos claves: `token`
+(escritura, usada por la ingesta) y `consulta-token` (sólo lectura, usada por
+`/internal/v1/productos/disponibilidad`), que es opcional. Crearlo o actualizarlo
+con la clave de ingesta:
+
+```bash
+kubectl create secret generic catalogo-internal-secret \
+  --from-file=token=<archivo-ingesta> \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Cuando se habilite un consumidor de disponibilidad, agregar también
+`--from-file=consulta-token=<archivo-lectura>` al comando.
+`consulta-token` se inyecta como `optional: true`: si la clave falta, Catálogo
+arranca y la consulta de disponibilidad responde 404 hasta que se agregue. Cada
+valor debe ser distinto entre sí y de `JWT_SECRET` (mínimo 32 caracteres).
+
+**No retirar `Service/api`:** es el alias de Gateway que usan el bot y el worker.
 
 ## Validación
 
@@ -204,10 +230,9 @@ Identidad, Catálogo, permisos, ingesta y recuperación existentes, más:
 - Tres réplicas de Control, dieciocho entregas del mismo lote distribuidas entre
   las tres por puertos locales efímeros y confirmación final por Gateway: una
   captura, un incremento y ninguna recreación de Identidad/Catálogo/Gateway.
-- Rollback a API SUP-272 y vuelta sin cambiar tablas/outboxes o sesiones.
 - CORS por allowlist, imagen no root/read-only y ausencia de secretos de Identidad.
 
 Los puertos fijos heredados de Gateway/frontend/fixtures requieren ejecutar
 un solo harness a la vez. Los recursos de prueba se retiran al terminar; no
 se ejecuta scraping externo ni se toca el clúster universitario.
-Los resultados efectivos y límites se registran en SEGUIMIENTO_REFACTOR_BACKEND.md.
+Los resultados del refactor quedan en el historial de git; las decisiones vigentes, en `docs/Decisiones/`.

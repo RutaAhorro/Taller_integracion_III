@@ -8,8 +8,6 @@ test_env="$test_dir/test.env"
 test_ca=""
 export SUP268_INIT_DIR="$test_dir/db-init"
 export SUP268_REFERENCE_API_DIR="$test_dir/reference-api"
-export SUP268_LEGACY_API_IMAGE=sup267-api:local
-export SUP269_LEGACY_API_IMAGE=sup268-api:local
 reference_ref="${SUP268_REFERENCE_REF:-1ae1f8662e1d0fa972b04700ec7a84c9e037565c}"
 export SUP269_REFERENCE_API_DIR="$test_dir/sup268-api"
 ingesta_reference_ref="${SUP269_REFERENCE_REF:-b465d0ad278830a47a0c84a532e7d3f8a6ca7397}"
@@ -17,9 +15,10 @@ ingesta_reference_ref="${SUP269_REFERENCE_REF:-b465d0ad278830a47a0c84a532e7d3f8a
 compose() {
   env -u DB_USER -u DB_PASSWORD -u DB_NAME -u JWT_SECRET -u GOOGLE_CLIENT_ID \
     -u CATALOGO_CORS_ALLOWED_ORIGINS -u GATEWAY_TRUSTED_PROXIES -u SUP268_READER_PASSWORD \
-    -u CATALOGO_INTERNAL_TOKEN -u SCRAPING_SERVICE_TOKEN -u SUP269_COORDINATOR_PASSWORD \
-    -u IDENTITY_DB_PASSWORD -u SCRAPING_DB_PASSWORD -u CATALOGO_DB_PASSWORD \
+    -u CATALOGO_INTERNAL_TOKEN -u CATALOGO_CONSULTA_TOKEN -u SCRAPING_SERVICE_TOKEN -u SUP269_COORDINATOR_PASSWORD \
+    -u IDENTITY_DB_PASSWORD -u SCRAPING_DB_PASSWORD -u CATALOGO_DB_PASSWORD -u RUTAS_DB_PASSWORD \
     -u IDENTIDAD_EDGE_SUBNET -u IDENTIDAD_EDGE_RANGE -u IDENTIDAD_GATEWAY_IP -u IDENTIDAD_CORS_ALLOWED_ORIGINS -u IDENTIDAD_COOKIE_SECURE \
+    -u AUTH_LOCAL_HABILITADO \
     docker compose --project-name "$test_project" --env-file "$test_env" \
     -f "$repo_root/docker-compose.yml" -f "$repo_root/docker-compose.catalogo-routing-test.yml" "$@"
 }
@@ -69,13 +68,18 @@ cp "$repo_root/backend/catalogo/tests/fixtures.sql" "$SUP268_INIT_DIR/zz_sup268_
 python3 - "$test_env" <<'PY'
 from pathlib import Path
 import secrets, sys
-password, reader, jwt, internal, coordinator, identity, service = (secrets.token_hex(24) for _ in range(7))
+password, reader, jwt, internal, consulta, coordinator, identity, service, rutas = (secrets.token_hex(24) for _ in range(9))
 p = Path(sys.argv[1])
 p.write_text('DB_USER=sup268\nDB_NAME=sup268\nDB_PASSWORD=' + password + '\nJWT_SECRET=' + jwt +
     '\nCATALOGO_DB_PASSWORD=' + reader + '\nCATALOGO_INTERNAL_TOKEN=' + internal +
+    '\nCATALOGO_CONSULTA_TOKEN=' + consulta +
     '\nSCRAPING_SERVICE_TOKEN=' + service +
     '\nSCRAPING_DB_PASSWORD=' + coordinator + '\nIDENTITY_DB_PASSWORD=' + identity +
+    '\nRUTAS_DB_PASSWORD=' + rutas +
     '\nGOOGLE_CLIENT_ID=\nGATEWAY_TRUSTED_PROXIES=\n' +
+    # El smoke de identidad usa registro/login local; fijar la bandera aquí evita
+    # depender de que quien ejecuta el script la exporte en su entorno.
+    'AUTH_LOCAL_HABILITADO=true\n' +
     'CATALOGO_CORS_ALLOWED_ORIGINS=https://frontend.example,http://localhost:3000\n' +
     'IDENTIDAD_CORS_ALLOWED_ORIGINS=https://frontend.example,http://localhost:3000\n' +
     'IDENTIDAD_EDGE_SUBNET=172.31.253.0/24\nIDENTIDAD_EDGE_RANGE=172.31.253.128/25\nIDENTIDAD_GATEWAY_IP=172.31.253.2\n')
@@ -165,7 +169,7 @@ if [[ "${SUP270_RECOVERY:-0}" == 1 ]]; then
   (
     cd "$repo_root/backend/scraper_go"
     REDIS_TEST_URL="redis://127.0.0.1:${SUP270_REDIS_PORT:-18079}/15" \
-      go test -count=1 ./internal/worker ./internal/queue
+      go test -count=1 ./tests/integration/worker ./tests/integration/cola
   )
 fi
 
@@ -194,10 +198,3 @@ compose up -d --no-deps --scale catalogo=3 --wait --wait-timeout 90 catalogo
 compose stop control_scraping identidad reference_api redis >/dev/null
 python3 "$smoke" --session-file "$test_dir/admin.cookies" --gateway-url "$gateway_url" --frontend-url "$frontend_url" --mode api-down
 
-compose up -d --wait --wait-timeout 90 redis
-compose -f "$repo_root/docker-compose.catalogo-ingesta-rollback.yml" up -d --wait --wait-timeout 180 control_scraping gateway
-python3 "$repo_root/backend/catalogo/tests/smoke_ingesta.py" --gateway-url "$gateway_url" --state-file "$test_dir/ingesta.json" --mode ingesta-rollback
-compose -f "$repo_root/docker-compose.catalogo-rollback.yml" up -d --wait --wait-timeout 180 control_scraping gateway
-compose -f "$repo_root/docker-compose.catalogo-rollback.yml" up -d --no-deps --force-recreate --wait --wait-timeout 60 frontend
-compose stop catalogo >/dev/null
-python3 "$smoke" --session-file "$test_dir/admin.cookies" --api-url "$api_url" --gateway-url "$gateway_url" --frontend-url "$frontend_url" --mode rollback

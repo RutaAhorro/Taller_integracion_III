@@ -1,0 +1,51 @@
+{
+  "navigation": [
+    { "href": "#como-funciona", "label": "Cómo funciona" },
+    { "href": "#beneficios", "label": "Beneficios" },
+    { "href": "#ahorro", "label": "Ejemplo de ahorro" },
+    { "href": "#supermercados", "label": "Supermercados" }
+  ],
+  "heroProducts": [
+    { "name": "Leche descremada 1L", "meta": "Líder Express · 2.1 km", "price": "$1.190", "save": "−18%" },
+    { "name": "Pan integral molde", "meta": "Jumbo · 4.8 km", "price": "$2.290", "save": "−9%" },
+    { "name": "Huevos color 12u", "meta": "Santa Isabel · 3.5 km", "price": "$3.490", "save": "−6%" }
+  ],
+  "features": [
+    { "icon": "Tag", "title": "Comparar el mismo producto", "desc": "La propuesta es reconocer productos equivalentes por su código de barras para comparar precios entre supermercados. Integración pendiente." },
+    { "icon": "Bus", "title": "Estimar el costo de traslado", "desc": "El cálculo previsto para el MVP considera auto particular, combustible y distancias aproximadas, no navegación por calles reales. Integración pendiente." },
+    { "icon": "Bot", "title": "Asistente de recetas en desarrollo", "desc": "El objetivo es sugerir recetas con productos validados contra Catálogo. La conexión del chat con el asistente aún está pendiente." },
+    { "icon": "MapPin", "title": "Privacidad ante todo", "desc": "Esta portada no solicita tu ubicación. El diseño del cálculo prevé usar las coordenadas solo durante la solicitud, sin guardarlas." },
+    { "icon": "Leaf", "title": "Una propuesta para tu hogar", "desc": "Las restricciones alimentarias, el presupuesto y las preferencias forman parte de la visión del producto; no están disponibles en el MVP actual." },
+    { "icon": "Zap", "title": "Sencillez como objetivo", "desc": "Buscamos una experiencia clara y liviana. Esta portada no representa mediciones de rendimiento de la aplicación." }
+  ],
+  "savings": {
+    "bars": [
+      { "label": "Súper lejano (1 parada)", "value": "$55.340", "width": "100%", "variant": "worst" },
+      { "label": "Súper cercano (1 parada)", "value": "$49.600", "width": "89%", "variant": "mid" },
+      { "label": "Compra combinada (ejemplo)", "value": "$45.780", "width": "82%", "variant": "best" }
+    ],
+    "items": [
+      "Ejemplo en un súper lejano: $52.140 en productos + $3.200 de bencina.",
+      "Ejemplo en un súper cercano: $49.600 en total.",
+      "Ejemplo de compra combinada en 2 paradas: $45.780 en total."
+    ],
+    "weeklySaving": "$9.560"
+  },
+  "stores": [
+    { "name": "Líder", "desc": "Cadena usada como ejemplo" },
+    { "name": "Jumbo", "desc": "Cadena usada como ejemplo" },
+    { "name": "Santa Isabel", "desc": "Cadena usada como ejemplo" },
+    { "name": "Otras cadenas", "desc": "Sin cobertura confirmada aquí" }
+  ],
+  "steps": [
+    { "num": "1", "title": "Preparar una lista", "desc": "El recorrido propuesto parte de una lista de productos. La incorporación de ingredientes desde el asistente de recetas está pendiente de integración." },
+    { "num": "2", "title": "Comparar alternativas", "desc": "El motor consultará precios, stock y equivalencias de Catálogo para comparar compras entre sucursales. Este flujo aún no está integrado." },
+    { "num": "3", "title": "Consultar un costo estimado", "desc": "El cálculo previsto sumará productos y combustible para auto particular, con distancias aproximadas. Esta portada solo ilustra el resultado esperado." }
+  ],
+  "metrics": [
+    { "num": "6+", "lines": ["Cadenas en un", "escenario ilustrativo"] },
+    { "num": "3.200+", "lines": ["Productos en un", "escenario ilustrativo"] },
+    { "num": "$9.560", "lines": ["Ahorro del ejemplo", "no un promedio medido"] },
+    { "num": "2 min", "lines": ["Tiempo ilustrativo", "no una medición real"] }
+  ]
+}

@@ -20,6 +20,7 @@ on:
       - 'scripts/smoke_data_ownership_compose.sh'
       - 'scripts/smoke_identity_compose.sh'
       - 'scripts/smoke_control_scraping_compose.sh'
+      - 'scripts/sync_db_init_configmap.py'
       - '.github/workflows/**'
   push:
     branches: [develop-refactor]
@@ -40,6 +41,7 @@ on:
       - 'scripts/smoke_data_ownership_compose.sh'
       - 'scripts/smoke_identity_compose.sh'
       - 'scripts/smoke_control_scraping_compose.sh'
+      - 'scripts/sync_db_init_configmap.py'
       - '.github/workflows/**'
   workflow_dispatch:
 
@@ -135,6 +137,8 @@ jobs:
           go-version: '1.26.x'
           cache: false
       - name: Compose data ownership, recovery and worker leases
+        env:
+          AUTH_LOCAL_HABILITADO: "true"
         run: bash scripts/smoke_control_scraping_compose.sh
 
   manifests:
@@ -144,20 +148,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verificar sincronización del ConfigMap db-init-scripts
+        run: python3 scripts/sync_db_init_configmap.py --check --quiet
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
           cache: false
       - name: Install schema validator
         run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0
+      - name: Install manifest renderer
+        run: go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.1
       - name: Validate Gateway Kubernetes manifests
         run: |
+          # Kustomization configura el renderizado; no es un recurso del API de Kubernetes.
           kubeconform -strict -summary -kubernetes-version 1.32.0 \
+            -ignore-filename-pattern '(^|/)kustomization\.ya?ml$' \
             infrastructure/k8s/gateway/ \
             infrastructure/k8s/identidad/ \
             infrastructure/k8s/motor-rutas/ \
             infrastructure/k8s/catalogo/ \
             infrastructure/k8s/control-scraping/ \
-            infrastructure/k8s/scraper/ \
+            infrastructure/k8s/scraper-go/ \
             infrastructure/k8s/redis/ \
             infrastructure/k8s/db/
+      - name: Validate rendered Motor/Listas manifests
+        shell: bash
+        run: |
+          # Validar también lo generado evita omitir los errores de la base y del overlay.
+          kustomize build infrastructure/k8s/motor-rutas/ \
+            | kubeconform -strict -summary -kubernetes-version 1.32.0
+          kustomize build infrastructure/k8s/overlays/motor-listas-ajustado/ \
+            | kubeconform -strict -summary -kubernetes-version 1.32.0

@@ -1,3 +1,6 @@
+// Entrega durable de lotes a Catálogo: cada lote se registra una vez en SQL
+// con su clave idempotente, se procesa bajo una lease y se confirma o se
+// reprograma. La recuperación reintenta los lotes pendientes en segundo plano.
 package services
 
 import (
@@ -6,133 +9,166 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/danirc2024/Taller_integracion_III/backend/control_scraping/internal/domain"
-	"github.com/google/uuid"
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/danirc2024/Taller_integracion_III/backend/control_scraping/internal/domain"
+	"github.com/google/uuid"
 )
 
-func (s *scraperService) ingestarDurable(ctx context.Context, trabajoID *string, input domain.IngestaLoteDTO) (*domain.IngestaResultadoDTO, error) {
-	if len(input.Productos) == 0 {
-		return nil, ErrLoteVacio
+// plazoReprogramacion acota la liberación de la lease aunque la petición
+// original ya se haya cancelado.
+const plazoReprogramacion = 2 * time.Second
+
+// ===== Servicio de entregas =====
+
+// ServicioEntregas registra lotes y los entrega a Catálogo.
+type ServicioEntregas struct {
+	entregas domain.EntregaRepository
+	catalogo domain.CatalogoRepository
+}
+
+// NuevoServicioEntregas compone el servicio con el ledger SQL y Catálogo.
+func NuevoServicioEntregas(entregas domain.EntregaRepository, catalogo domain.CatalogoRepository) *ServicioEntregas {
+	return &ServicioEntregas{entregas: entregas, catalogo: catalogo}
+}
+
+// ===== Registro de lotes =====
+
+// IngestarProductos registra el lote una sola vez y lo entrega si obtiene la
+// lease. Un lote ya confirmado devuelve el resultado guardado; uno en curso
+// en otro proceso responde ErrEntregaPendiente para que el cliente reintente.
+func (servicio *ServicioEntregas) IngestarProductos(contexto context.Context, trabajoID *string, entrada domain.IngestaLoteDTO) (*domain.IngestaResultadoDTO, error) {
+	if len(entrada.Productos) == 0 {
+		return nil, domain.ErrLoteVacio
 	}
-	if len(input.Productos) > 1000 {
-		return nil, ErrLoteExcedeMaximo
+	if len(entrada.Productos) > domain.MaximoProductosPorLote {
+		return nil, domain.ErrLoteExcedeMaximo
 	}
-	id, err := uuid.Parse(input.LoteID)
-	if err != nil {
-		return nil, ErrUUIDInvalido
+	loteID, errorObtenido := uuid.Parse(entrada.LoteID)
+	if errorObtenido != nil {
+		return nil, domain.ErrUUIDInvalido
 	}
-	var jobID *uuid.UUID
+	var trabajoUUID *uuid.UUID
 	if trabajoID != nil {
-		parsed, err := uuid.Parse(strings.TrimSpace(*trabajoID))
-		if err != nil {
-			return nil, ErrUUIDInvalido
+		analizado, errorObtenido := uuid.Parse(strings.TrimSpace(*trabajoID))
+		if errorObtenido != nil {
+			return nil, domain.ErrUUIDInvalido
 		}
-		jobID = &parsed
+		trabajoUUID = &analizado
 	}
-	data, err := json.Marshal(input)
-	if err != nil {
-		return nil, err
+	datos, errorObtenido := json.Marshal(entrada)
+	if errorObtenido != nil {
+		return nil, errorObtenido
 	}
-	hashData, err := json.Marshal(struct {
+	// La huella incluye el trabajo: la misma clave con otro trabajo es un
+	// conflicto. Los nombres de campo forman parte de las huellas ya guardadas.
+	datosHuella, errorObtenido := json.Marshal(struct {
 		TrabajoID *uuid.UUID
 		Input     domain.IngestaLoteDTO
-	}{jobID, input})
-	if err != nil {
-		return nil, err
+	}{trabajoUUID, entrada})
+	if errorObtenido != nil {
+		return nil, errorObtenido
 	}
-	hash := sha256.Sum256(hashData)
-	e, err := s.entregas.Registrar(ctx, &domain.Entrega{ID: id, TrabajoID: jobID, Payload: string(data), PayloadHash: hex.EncodeToString(hash[:])})
-	if err != nil {
-		return nil, err
+	huella := sha256.Sum256(datosHuella)
+	entrega, errorObtenido := servicio.entregas.Registrar(contexto, &domain.Entrega{ID: loteID, TrabajoID: trabajoUUID, Payload: string(datos), PayloadHash: hex.EncodeToString(huella[:])})
+	if errorObtenido != nil {
+		return nil, errorObtenido
 	}
-	if e.Estado == "confirmada" {
-		var result domain.IngestaResultadoDTO
-		err = json.Unmarshal([]byte(*e.Resultado), &result)
-		return &result, err
+	switch entrega.Estado {
+	case domain.EntregaConfirmada:
+		var resultado domain.IngestaResultadoDTO
+		errorObtenido = json.Unmarshal([]byte(*entrega.Resultado), &resultado)
+		return &resultado, errorObtenido
+	case domain.EntregaFallida:
+		return nil, domain.ErrEntregaFallida
 	}
-	if e.Estado == "fallida" {
-		return nil, ErrEntregaFallida
+	entrega, errorObtenido = servicio.entregas.Adquirir(contexto, &loteID)
+	if errorObtenido != nil {
+		return nil, errorObtenido
 	}
-	e, err = s.entregas.Adquirir(ctx, &id)
-	if err != nil {
-		return nil, err
+	if entrega == nil {
+		return nil, domain.ErrEntregaPendiente
 	}
-	if e == nil {
-		return nil, ErrEntregaPendiente
-	}
-	return s.entregar(ctx, e)
+	return servicio.entregar(contexto, entrega)
 }
 
-func (s *scraperService) entregar(ctx context.Context, e *domain.Entrega) (*domain.IngestaResultadoDTO, error) {
-	ctx = domain.ConLoteID(ctx, e.ID.String())
-	var input domain.IngestaLoteDTO
-	var result *domain.IngestaResultadoDTO
-	err := json.Unmarshal([]byte(e.Payload), &input)
-	if err == nil && e.SucursalID == nil {
-		chain := e.CadenaID
-		if chain == 0 && input.Supermercado != nil {
-			var c *domain.CadenaSupermercado
-			c, err = s.ingesta.ObtenerCadena(ctx, 0, *input.Supermercado)
-			if err == nil && c != nil {
-				chain = c.ID
-			}
+// ===== Entrega y reintentos =====
+
+// entregar resuelve y fija la sucursal, ingesta en Catálogo y confirma el
+// contador. Ante un fallo libera la lease con backoff o marca la entrega como
+// fallida si el rechazo es permanente.
+func (servicio *ServicioEntregas) entregar(contexto context.Context, entrega *domain.Entrega) (*domain.IngestaResultadoDTO, error) {
+	contexto = domain.ConLoteID(contexto, entrega.ID.String())
+	var entrada domain.IngestaLoteDTO
+	var resultado *domain.IngestaResultadoDTO
+	errorObtenido := json.Unmarshal([]byte(entrega.Payload), &entrada)
+	if errorObtenido == nil && entrega.SucursalID == nil {
+		errorObtenido = servicio.fijarSucursal(contexto, entrega, entrada)
+	}
+	if errorObtenido == nil {
+		resultado, errorObtenido = servicio.catalogo.IngestarLote(contexto, entrega.TrabajoID, *entrega.SucursalID, entrada.Productos)
+	}
+	catalogoConfirmo := errorObtenido == nil
+	if catalogoConfirmo {
+		if errorObtenido = servicio.entregas.Confirmar(contexto, entrega, *resultado); errorObtenido == nil {
+			return resultado, nil
 		}
-		if err == nil {
-			var branch *domain.SucursalSupermercado
-			branch, err = s.ingesta.ObtenerSucursal(ctx, chain, input.SucursalID, input.CodigoSucursal)
-			if err == nil && branch == nil {
-				err = ErrSucursalNoEncontrada
-			}
-			if err == nil {
-				var id int
-				id, err = s.entregas.FijarSucursal(ctx, e.ID, branch.ID)
-				e.SucursalID = &id
-			}
-		}
+		errorObtenido = domain.ErrContadorPendiente
 	}
-	if err == nil {
-		result, err = s.ingesta.IngestarLote(ctx, e.TrabajoID, *e.SucursalID, input.Productos)
+	permanente := errors.Is(errorObtenido, domain.ErrSucursalNoEncontrada) || errors.Is(errorObtenido, domain.ErrIdempotencia) || errors.Is(errorObtenido, domain.ErrCatalogoRechazo)
+	codigo := domain.CodigoCatalogoNoDisponible
+	if catalogoConfirmo {
+		codigo = domain.CodigoContadorPendiente
 	}
-	confirmed := err == nil
-	if confirmed {
-		err = s.entregas.Confirmar(ctx, e, *result)
-		if err == nil {
-			return result, nil
-		}
-		err = ErrContadorPendiente
+	if permanente {
+		codigo = domain.CodigoLoteRechazado
 	}
-	permanent := errors.Is(err, ErrSucursalNoEncontrada) || errors.Is(err, ErrIdempotencia) || errors.Is(err, ErrCatalogoRechazo)
-	code := "catalogo_unavailable"
-	if confirmed {
-		code = "contador_pendiente"
+	contextoReintento, cancelar := context.WithTimeout(context.WithoutCancel(contexto), plazoReprogramacion)
+	defer cancelar()
+	if fallo := servicio.entregas.Reprogramar(contextoReintento, entrega, codigo, permanente); fallo != nil {
+		slog.Error("ingesta_reprogramar_error", "lote_id", entrega.ID, "error", fallo)
 	}
-	if permanent {
-		code = "lote_rechazado"
-	}
-	// No usar el contexto cancelado de una petición para liberar/reprogramar.
-	retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	if failure := s.entregas.Reprogramar(retryCtx, e, code, permanent); failure != nil {
-		slog.Error("ingesta_reprogramar_error", "lote_id", e.ID, "error", failure)
-	}
-	slog.Warn("ingesta_pendiente", "lote_id", e.ID, "trabajo_id", e.TrabajoID, "intento", e.Intentos, "codigo", code)
-	return nil, err
+	slog.Warn("ingesta_pendiente", "lote_id", entrega.ID, "trabajo_id", entrega.TrabajoID, "intento", entrega.Intentos, "codigo", codigo)
+	return nil, errorObtenido
 }
 
-// Recuperar entrega una entrada por tick; las leases permiten varias API.
-func (s *scraperService) Recuperar(ctx context.Context) {
-	if s.entregas == nil {
+// fijarSucursal resuelve la sucursal en Catálogo. Sin trabajo, la cadena se
+// resuelve por el nombre del supermercado del lote; con trabajo, la cadena es
+// la del trabajo y el nombre del lote no se usa.
+func (servicio *ServicioEntregas) fijarSucursal(contexto context.Context, entrega *domain.Entrega, entrada domain.IngestaLoteDTO) error {
+	cadenaID := entrega.CadenaID
+	if cadenaID == 0 && entrada.Supermercado != nil {
+		cadena, errorObtenido := servicio.catalogo.ObtenerCadena(contexto, 0, *entrada.Supermercado)
+		if errorObtenido != nil {
+			return errorObtenido
+		}
+		if cadena != nil {
+			cadenaID = cadena.ID
+		}
+	}
+	sucursal, errorObtenido := servicio.catalogo.ObtenerSucursal(contexto, cadenaID, entrada.SucursalID, entrada.CodigoSucursal)
+	if errorObtenido != nil {
+		return errorObtenido
+	}
+	if sucursal == nil {
+		return domain.ErrSucursalNoEncontrada
+	}
+	sucursalFijada, errorObtenido := servicio.entregas.FijarSucursal(contexto, entrega.ID, sucursal.ID)
+	entrega.SucursalID = &sucursalFijada
+	return errorObtenido
+}
+
+// RecuperarEntregas procesa una entrega pendiente por llamada; las leases
+// permiten ejecutar la recuperación en varias réplicas a la vez.
+func (servicio *ServicioEntregas) RecuperarEntregas(contexto context.Context) {
+	entrega, errorObtenido := servicio.entregas.Adquirir(contexto, nil)
+	if errorObtenido != nil {
+		slog.Error("ingesta_recuperacion_error", "error", errorObtenido)
 		return
 	}
-	e, err := s.entregas.Adquirir(ctx, nil)
-	if err != nil {
-		slog.Error("ingesta_recuperacion_error", "error", err)
-		return
-	}
-	if e != nil {
-		_, _ = s.entregar(ctx, e)
+	if entrega != nil {
+		_, _ = servicio.entregar(contexto, entrega)
 	}
 }
