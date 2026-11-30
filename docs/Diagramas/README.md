@@ -14,6 +14,23 @@ Están en Mermaid para que GitHub los dibuje y se revisen en los PR:
 | [Modelo de datos del MVP](../Arquitectura/09_Modelo_de_datos_MVP.md) | Tablas en uso, FK reales y referencias lógicas entre dominios |
 | [Flujo de usuario del MVP](../Arquitectura/10_Flujo_de_usuario_MVP.md) | Recorrido implementado: catálogo, carrito, listas, ruta, chat y admin |
 
+### Versión visual en draw.io
+
+Los mismos diagramas, editados en draw.io con un color por dominio. El SVG se ve en GitHub y se puede reabrir en draw.io; el `.drawio` es su fuente. El Mermaid de `docs/Arquitectura/` sigue siendo la referencia en texto: si el sistema cambia, se actualizan ambos.
+
+| Diagrama | Archivo | Mermaid equivalente |
+| --- | --- | --- |
+| Arquitectura de peticiones | [SVG](MVP/diagrama_arquitectura_peticiones.drawio.svg) ([.drawio](MVP/diagrama_arquitectura_peticiones.drawio)) | [07_Arquitectura_actual.md](../Arquitectura/07_Arquitectura_actual.md) |
+| Arquitectura de scraping | [SVG](MVP/diagrama_arquitectura_scraping.drawio.svg) ([.drawio](MVP/diagrama_arquitectura_scraping.drawio)) | [07_Arquitectura_actual.md](../Arquitectura/07_Arquitectura_actual.md) |
+| Secuencia: login con Google | [SVG](MVP/diagrama_secuencia_login_google.drawio.svg) ([.drawio](MVP/diagrama_secuencia_login_google.drawio)) | [03_Flujo_de_una_peticion.md](../Arquitectura/03_Flujo_de_una_peticion.md) |
+| Secuencia: ciclo de scraping | [SVG](MVP/diagrama_secuencia_scraping.drawio.svg) ([.drawio](MVP/diagrama_secuencia_scraping.drawio)) | [03_Flujo_de_una_peticion.md](../Arquitectura/03_Flujo_de_una_peticion.md) |
+| Secuencia: calcular ruta | [SVG](MVP/diagrama_secuencia_ruta.drawio.svg) ([.drawio](MVP/diagrama_secuencia_ruta.drawio)) | [08_Flujo_calcular_ruta.md](../Arquitectura/08_Flujo_calcular_ruta.md) |
+| Flujo de decisión: calcular ruta | [SVG](MVP/diagrama_flujo_ruta.drawio.svg) ([.drawio](MVP/diagrama_flujo_ruta.drawio)) | [08_Flujo_calcular_ruta.md](../Arquitectura/08_Flujo_calcular_ruta.md) |
+| Modelo entidad-relación (MER) | [SVG](MVP/diagrama_mer.drawio.svg) ([.drawio](MVP/diagrama_mer.drawio)) | [09_Modelo_de_datos_MVP.md](../Arquitectura/09_Modelo_de_datos_MVP.md) |
+| Flujo de usuario | [SVG](MVP/diagrama_flujo_usuario.drawio.svg) ([.drawio](MVP/diagrama_flujo_usuario.drawio)) | [10_Flujo_de_usuario_MVP.md](../Arquitectura/10_Flujo_de_usuario_MVP.md) |
+
+Colores: azul Identidad, verde Catálogo, naranja Motor de rutas y Listas, morado IA, amarillo Control de scraping y Scraper, gris datos, rojo claro servicios externos. En el MER, el color indica el rol de BD con permisos sobre la tabla.
+
 ## Imágenes históricas o de diseño objetivo
 
 | Imagen | Estado | Nota |

@@ -1,0 +1,121 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="03_login_google" id="y6z-anoTT7xdhDx7aM6Q">
+    <mxGraphModel dx="1263" dy="838" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-1" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#ffffff;strokeColor=#666666;fontStyle=1;fontColor=#1a1a1a;" value="Navegador" vertex="1">
+          <mxGeometry height="693" width="170" x="5" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-2" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#1a1a1a;" value="Google Identity" vertex="1">
+          <mxGeometry height="693" width="170" x="225" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Gateway" vertex="1">
+          <mxGeometry height="693" width="170" x="445" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-4" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" value="Identidad" vertex="1">
+          <mxGeometry height="693" width="170" x="665" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-5" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="Redis" vertex="1">
+          <mxGeometry height="693" width="170" x="885" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-6" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="PostgreSQL (app_identity)" vertex="1">
+          <mxGeometry height="693" width="170" x="1105" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-7" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Botón &quot;Continuar con Google&quot;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="90" y="96" as="sourcePoint" />
+            <mxPoint x="310" y="96" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-8" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;dashed=1;labelBackgroundColor=default;fontColor=default;" value="id_token firmado">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="310" y="142" as="sourcePoint" />
+            <mxPoint x="90" y="142" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="POST /api/v1/auth/google {id_token}">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="90" y="188" as="sourcePoint" />
+            <mxPoint x="530" y="188" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Reenvía con X-Request-ID, sin cabeceras de identidad del cliente">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="530" y="234" as="sourcePoint" />
+            <mxPoint x="750" y="234" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-11" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Límite de intentos por IP (LimitarGoogle)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="280" as="sourcePoint" />
+            <mxPoint x="970" y="280" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-12" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;dashed=1;labelBackgroundColor=default;fontColor=default;" value="429">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="349" as="sourcePoint" />
+            <mxPoint x="90" y="349" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Obtiene las claves públicas de Google y valida firma, audiencia y emisor del id_token">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="418" as="sourcePoint" />
+            <mxPoint x="310" y="418" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-14" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;dashed=1;labelBackgroundColor=default;fontColor=default;" value="401">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="487" as="sourcePoint" />
+            <mxPoint x="90" y="487" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-15" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Busca por correo y, si no existe, crea la cuenta (rol admin si el correo está en ADMIN_EMAILS)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="556" as="sourcePoint" />
+            <mxPoint x="1190" y="556" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-16" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;dashed=1;labelBackgroundColor=default;fontColor=default;" value="200 + Set-Cookie jwt (HttpOnly, SameSite=Lax, 24 h)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="602" as="sourcePoint" />
+            <mxPoint x="90" y="602" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-17" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;width=331;height=24;verticalAlign=top;align=left;spacingLeft=6;fillColor=none;dashed=1;strokeColor=#9370DB;" value="alt [Token inválido o correo no verificado]" vertex="1">
+          <mxGeometry height="207" width="1226" x="27" y="441" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-18" parent="1" style="text;html=1;align=left;verticalAlign=top;dashed=1;strokeColor=#9370DB;fillColor=none;spacingLeft=6;" value="[Válido]" vertex="1">
+          <mxGeometry height="22" width="1226" x="27" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-19" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;width=184;height=24;verticalAlign=top;align=left;spacingLeft=6;fillColor=none;dashed=1;strokeColor=#9370DB;" value="alt [Supera el límite]" vertex="1">
+          <mxGeometry height="360" width="1250" x="15" y="303" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-20" parent="1" style="text;html=1;align=left;verticalAlign=top;dashed=1;strokeColor=#9370DB;fillColor=none;spacingLeft=6;" value="[Dentro del límite]" vertex="1">
+          <mxGeometry height="22" width="1250" x="15" y="372" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-21" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontColor=#1a1a1a;" value="Leyenda: dominio de cada participante" vertex="1">
+          <mxGeometry height="120" width="340" x="4.5" y="733" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-22" parent="OMEVAMoTcdkkZHs9dysy-21" style="rounded=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-23" parent="OMEVAMoTcdkkZHs9dysy-21" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Identidad" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-24" parent="OMEVAMoTcdkkZHs9dysy-21" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="62" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-25" parent="OMEVAMoTcdkkZHs9dysy-21" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Datos: PostgreSQL y Redis" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-26" parent="OMEVAMoTcdkkZHs9dysy-21" style="rounded=0;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="OMEVAMoTcdkkZHs9dysy-27" parent="OMEVAMoTcdkkZHs9dysy-21" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Servicios externos" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="86" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
