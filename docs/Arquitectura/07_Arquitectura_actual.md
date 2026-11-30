@@ -67,9 +67,9 @@ Todas las rutas públicas cuelgan de `/api/v1`. La IA no usa base de datos: cons
 | IA conversacional | Catálogo `GET /api/v1/productos` y `POST /internal/v1/productos/disponibilidad` | Buscar candidatos y validar precio y stock | `CATALOGO_CONSULTA_TOKEN` |
 | IA conversacional | Groq, con respaldo en Gemini | Extraer filtros y redactar la explicación | `ia-conversacional-secret` |
 | Control de scraping | Catálogo (rutas internas) | Leer fuentes e ingerir lotes de forma idempotente | `CATALOGO_INTERNAL_TOKEN` |
-| Control de scraping | Redis Streams `scraper:jobs` | Publicar trabajos desde un outbox | — |
-| Scraper worker (0 réplicas) | Sitios de supermercados | Extraer productos y precios | — |
-| Scraper worker / Bot (0 réplicas) | Gateway → Control `/api/v1/scraper/…` | Lotes, estado y creación de trabajos | `SCRAPING_SERVICE_TOKEN` |
+| Control de scraping | Redis Streams `scraper:jobs:stream` | Publicar trabajos desde un outbox | — |
+| Scraper worker (0 réplicas en K8s, activo en Compose) | Sitios de supermercados | Extraer productos y precios | — |
+| Scraper worker y Bot | Gateway → Control `/api/v1/scraper/…` | Lotes, estado y creación de trabajos | `SCRAPING_SERVICE_TOKEN` |
 | Navegador | Teselas de OpenStreetMap | Fondo del mapa de la ruta | — |
 
 ### Pipeline de scraping (ingesta sin pérdidas)
@@ -78,7 +78,7 @@ Todas las rutas públicas cuelgan de `/api/v1`. La IA no usa base de datos: cons
 flowchart LR
     ADM["Admin o bot"] -->|"crea trabajo"| CTRL["Control de scraping"]
     CTRL -->|"outbox en PostgreSQL"| OUT[("entregas_trabajos")]
-    OUT -->|"publica"| REDIS[("Redis Streams<br/>scraper:jobs")]
+    OUT -->|"publica"| REDIS[("Redis Streams<br/>scraper:jobs:stream")]
     REDIS -->|"consume con lease"| SCR["Scraper worker<br/>spool SQLite"]
     SCR -->|"extrae"| SUPER["Sitios de supermercados"]
     SCR -->|"lotes vía Gateway"| CTRL
@@ -91,6 +91,7 @@ flowchart LR
 
 **Notas para la defensa**
 
-- El scraper y el bot llegan a Control **a través del Gateway** (`/api/v1/scraper/…`). Hoy están en 0 réplicas por la cuota del namespace (2 CPU, 2 GB, 12 pods): están probados y se pueden desplegar.
+- El scraper y el bot llegan a Control **a través del Gateway** (`/api/v1/scraper/…`). El manifiesto del worker está en 0 réplicas por la cuota del namespace (2 CPU, 2 GB, 12 pods); el del bot está en 1. En Compose ambos están definidos y el worker corre por defecto. Las réplicas reales del clúster deben verificarse en vivo, no inferirse del manifiesto.
 - El login local con correo y contraseña existe en el código, pero está **desactivado** (`AUTH_LOCAL_HABILITADO`, por defecto false).
-- El motor llama a ORS solo con "Ver recorrido por calles". En modo estimado usa Haversine × 1,3.
+- El motor llama a ORS solo con "Ver recorrido por calles". En modo estimado usa Haversine × 1,3. El precio del combustible **no se consulta a la CNE**: son supuestos editables informados en la respuesta.
+- La comparación completa con la propuesta original está en [Alcance del MVP frente a la propuesta](../ALCANCE_MVP_VS_PROPUESTO.md).

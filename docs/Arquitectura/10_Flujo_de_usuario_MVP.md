@@ -44,3 +44,12 @@ Rutas del frontend (`frontend/web/src/app/routes.ts`): `/dashboard` (catálogo),
 `/planes`, `/colaborador` y `/history` redirigen al catálogo.
 
 La API de direcciones (`/api/v1/usuarios/me/direcciones`) existe en Identidad, pero el frontend aún no la usa como origen.
+
+## Verificación y estado
+
+- El recorrido ejecutable está en `scripts/recorrido_mvp.sh`: **6 pasos** (cookie
+  JWT de prueba o registro local, búsqueda, lista, artículo, chat y optimización).
+  El detalle de código por paso está en
+  [Alcance del MVP frente a la propuesta](../ALCANCE_MVP_VS_PROPUESTO.md#7-recorrido-en-código).
+- Todo lo que aparece en el diagrama funciona en backend. Quedan **solo ajustes
+  de visualización en el frontend**, sin cambios de contratos ni de servicios.

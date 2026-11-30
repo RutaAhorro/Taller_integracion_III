@@ -1,8 +1,11 @@
 # 02 — Arquitectura
 
-Describe la arquitectura vigente en `develop` (commit `584506f`, 02-11-2026).
-Fuente de verdad: código, SQL y `docker-compose.yml`. Si un plan o un diagrama
-antiguo contradice al código, prevalece el código.
+Describe la arquitectura vigente en `develop` (commit `ca591f3`, 29-11-2026).
+Fuente de verdad: código, SQL y `docker-compose.yml`. Si un plan, un documento o
+un diagrama antiguo contradice al código, prevalece el código.
+
+La vista de defensa del alcance (qué es MVP, qué se recortó y qué se propone)
+está en [Alcance del MVP frente a la propuesta](../ALCANCE_MVP_VS_PROPUESTO.md).
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -19,8 +22,9 @@ antiguo contradice al código, prevalece el código.
 
 **Convención de estado:**
 
-- ✅ desplegado según el inventario del Sprint 2.
-- 🟡 existe en el código o en Compose, pero es opcional o no está integrado.
-- ⚪ vista simulada (mock).
+- ✅ integrado y funcionando en `develop` (backend y rutas de API).
+- 🟡 funcional, pero con trabajo pendiente declarado (hoy solo visualización en
+  el frontend, o despliegue condicionado por cuota).
+- ⚪ diseño objetivo o vista simulada; no es funcionalidad del MVP.
 
 [← Glosario](../Glosario.md)
