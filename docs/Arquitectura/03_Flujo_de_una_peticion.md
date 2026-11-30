@@ -73,7 +73,7 @@ sequenceDiagram
     B->>G: POST /api/v1/scraper/... (token de servicio)
     G->>C: Reenvía
     C->>C: Guarda trabajo + outbox en una transacción
-    C->>R: El publicador lleva el trabajo al stream
+    C->>R: El publicador lleva el trabajo a scraper:jobs:stream
     R->>S: El worker consume el trabajo
     S->>S: Extrae y guarda en el spool SQLite
     S->>G: Envía lotes por HTTP
@@ -93,4 +93,5 @@ sequenceDiagram
 
 `POST /api/v1/auth/logout` → Identidad → `204` con la cookie expirada.
 
-Pendiente: el `logout()` del frontend todavía no llama a este endpoint.
+El `logout()` de `frontend/web/src/features/autenticacion/AuthContext.tsx` sí
+llama a este endpoint y luego limpia el estado local de la sesión.

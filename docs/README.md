@@ -7,22 +7,25 @@ corrige el documento.
 
 ## Por dónde empezar
 
-1. [Visión general de la arquitectura](Arquitectura/01_Vision_general.md): diagrama,
+1. [Alcance del MVP frente a la propuesta](ALCANCE_MVP_VS_PROPUESTO.md): qué está
+   implementado, qué se recortó y por qué, con el recorrido en código.
+2. [Visión general de la arquitectura](Arquitectura/01_Vision_general.md): diagrama,
    estilo y estado de cada componente.
-2. [Glosario](Glosario.md): siglas y términos técnicos del proyecto.
-3. [Plan de realización del Sprint 3](Guias/PLAN_REALIZACION_SPRINT3.md): qué se
-   está construyendo ahora y en qué orden.
+3. [Glosario](Glosario.md): siglas y términos técnicos del proyecto.
+4. [Plan de realización del Sprint 3](Guias/PLAN_REALIZACION_SPRINT3.md): contexto
+   histórico de cómo se construyó el MVP; el estado vigente está en el punto 1.
 
 ## Secciones
 
 | Sección | Qué contiene |
 | --- | --- |
+| [Alcance MVP vs propuesto](ALCANCE_MVP_VS_PROPUESTO.md) | Objetivo, reglas y alcance del MVP, recortes, flujo punta a punta, recorrido en código, servicios externos, limitaciones y futuro |
 | [Arquitectura](Arquitectura/README.md) | Servicios, flujo de una petición, datos y permisos, redes y despliegue, seguridad |
 | [Decisiones](Decisiones/README.md) | Cada decisión de arquitectura con su motivo y la alternativa descartada |
 | Contratos | [Artículos de lista](Contratos/CONTRATO_ARTICULOS_LISTA.md) (SUP-321), [carrito persistente](Contratos/CONTRATO_CARRITO.md), [motor de rutas](Contratos/CONTRATO_MOTOR_RUTAS.md) (SUP-323), [equivalencia exacta por EAN](Contratos/CONTRATO_EQUIVALENCIA_EAN.md) (SUP-244) y [landing informativa](Contratos/CONTRATO_LANDING_INFORMATIVA.md) (SUP-354, excepción propuesta) |
 | [Métricas](Metricas/README.md) | Lo medido, lo configurado y lo que no se mide; incluye el [benchmark HPA](Metricas/Benchmark_HPA_Catalogo.md) |
 | [Requisitos](Requisitos/README.md) | Requisitos, reglas de negocio y términos. Describen objetivos, no funciones ya terminadas |
-| [Diagramas](Diagramas/README.md) | Arquitectura, MER, casos de uso y flujos, con el estado de cada uno |
+| [Diagramas](Diagramas/README.md) | Arquitectura, MER, casos de uso y flujos. Los vigentes son los Mermaid de [Arquitectura](Arquitectura/README.md); los PNG históricos los actualiza otro compañero |
 | [Glosario](Glosario.md) | Siglas y términos técnicos |
 
 ## Guías de trabajo

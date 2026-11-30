@@ -2,6 +2,9 @@
 
 [← Índice de arquitectura](README.md)
 
+La comparación entre el MVP y la propuesta original está en
+[Alcance del MVP frente a la propuesta](../ALCANCE_MVP_VS_PROPUESTO.md).
+
 ## Estilo
 
 La plataforma usa **microservicios por dominio** detrás de un **API Gateway**
@@ -16,34 +19,33 @@ entre dominios.
 
 ```text
 Navegador ──► Ingress / Nginx ──► Gateway (Go) ──┬─► Identidad ──► PostgreSQL + Redis
-                                                  ├─► Catálogo  ──► PostgreSQL
-                                                  ├─► Control   ──► PostgreSQL + Redis Streams
-                                                  └─► Motor rutas (solo si RUTAS_URL) 🟡
+                                                   ├─► Catálogo  ──► PostgreSQL
+                                                   ├─► Control   ──► PostgreSQL + Redis Streams
+                                                   ├─► Motor rutas ──► PostgreSQL + Catálogo (HTTP) + ORS
+                                                   └─► IA conversacional ──► Catálogo (HTTP) + Groq/Gemini
 Bot Discord ─────────────────────► Gateway                 │
-                                                           ▼ (Redis Streams)
-                                                     Scraper Go ──► Supermercados
-                                                           │ (HTTP, spool SQLite)
-                                                           ▼
-                                          Gateway ──► Control ──► Catálogo (HTTP interno)
-
-Frontend ─ ─ ─► IA conversacional :8002 (directo, sin Gateway) 🟡 ──► Catálogo (HTTP)
+                                                            ▼ (Redis Streams scraper:jobs:stream)
+                                                      Scraper Go ──► Supermercados
+                                                            │ (HTTP, spool SQLite)
+                                                            ▼
+                                           Gateway ──► Control ──► Catálogo (HTTP interno)
 ```
 
 ## Estado de los componentes
 
 | Componente | Estado | Nota |
 |---|---|---|
-| Frontend | ✅ | Catálogo, auth y admin reales; chat, misiones, rutas e historial son ⚪ |
-| Gateway | ✅ | Solo enruta |
-| Identidad | ✅ | Cuentas, sesión y administración de usuarios |
+| Frontend | 🟡 | Catálogo, auth, admin, listas, carrito, ruta y chat funcionan; falta solo ajuste visual |
+| Gateway | ✅ | Solo enruta, sin SQL, Redis ni JWT |
+| Identidad | ✅ | Cuentas, sesión Google y administración de usuarios |
 | Catálogo | ✅ | Productos, precios, fuentes e ingesta idempotente |
 | Control de scraping | ✅ | Trabajos, outboxes y entrega a Catálogo |
-| Scraper Go | ✅ | Reemplaza al scraper Python (Scrapy) desde #126 |
+| Scraper Go | ✅ | Reemplaza al scraper Python desde #126; 0 réplicas en K8s por cuota, activo en Compose |
 | PostgreSQL/PostGIS | ✅ | Una instancia, permisos por tabla |
 | Redis | ✅ | Cola de scraping y contadores de autenticación |
 | Bot Discord | ✅ | Opera trabajos vía API con un token de servicio |
-| Motor de rutas | 🟡 | CRUD de listas en el perfil `rutas`; faltan artículos y optimización |
-| IA conversacional | 🟡 | Existe en Compose, pero el frontend llama a `/chat/gemini`, que no existe (SUP-253) |
+| Motor de rutas | ✅ | Listas, carrito, artículos, optimización y ruta vial opcional con ORS |
+| IA conversacional | ✅ | `POST /api/v1/chat` por Gateway; Groq principal con respaldo Gemini |
 
 ## Principios
 

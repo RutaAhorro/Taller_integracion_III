@@ -5,9 +5,15 @@ los documentos formales del Sprint 0, que están en el Drive del equipo.
 
 Los identificadores `RF-xx`, `RN-xx` y `RNF-xx` vienen de esos documentos
 formales y los usan los issues de Linear para su trazabilidad. **No se
-renumeran.** Cada requisito indica su estado: implementado, parcial, Sprint 3 o
-fuera de alcance. Un requisito no es una función terminada salvo que su estado
-lo diga.
+renumeran.** Cada requisito indica su estado respecto del MVP entregado:
+**Implementado**, **Parcial**, **Diferido** o **Fuera de alcance**. Un requisito
+no es una función terminada salvo que su estado lo diga.
+
+La comparación completa entre lo que entra en el MVP, lo que quedó como propuesta
+y los recortes justificados está en
+[Alcance del MVP frente a la propuesta](../ALCANCE_MVP_VS_PROPUESTO.md).
+El estado de la aplicación y la verificación ejecutable están en
+[Objetivo y estado del MVP](../OBJETIVO_MVP.md).
 
 | Documento | Contenido |
 | --- | --- |

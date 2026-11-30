@@ -2,9 +2,10 @@
 
 Plataforma académica de comparación de precios de supermercados, desarrollada
 para Taller de Integración III de la Universidad Católica de Temuco. Permite
-consultar productos y precios obtenidos mediante scraping y administrar usuarios
-y fuentes. El asistente de recetas y la optimización de compras forman parte del
-alcance del producto, pero no todas sus integraciones están terminadas.
+consultar productos y precios obtenidos mediante scraping, administrar usuarios
+y fuentes, pedir recomendaciones al asistente IA y calcular la ruta de compra más
+barata. Backend y rutas de API están integrados; queda **solo ajuste visual en el
+frontend**.
 
 ## Estado del proyecto
 
@@ -13,39 +14,40 @@ monolítica que reúna autenticación, catálogo y coordinación de scraping.
 
 | Componente | Tecnología | Responsabilidad |
 | --- | --- | --- |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS; Nginx en producción | Catálogo, autenticación e interfaces de administración y listas |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS; Nginx en producción | Catálogo, carrito, listas, ruta, chat, perfil y administración |
 | Gateway | Go, `net/http` | Proxy HTTP por dominio, sin SQL, Redis ni lógica de negocio |
-| Identidad | Go, Gin, GORM | Registro, login local/Google, perfil y administración de usuarios |
-| Catálogo | Go, Gin, GORM | Productos, precios, fuentes e ingesta privada idempotente |
+| Identidad | Go, Gin, GORM | Login con Google, perfil, direcciones y administración de usuarios |
+| Catálogo | Go, Gin, GORM | Productos, precios, fuentes, equivalencias por EAN e ingesta privada idempotente |
 | Control de scraping | Go, Gin, GORM | Trabajos, outboxes, publicación recuperable y entrega a Catálogo |
 | Scraper | Go | Extracción de Jumbo, Líder, Santa Isabel, Acuenta y Cugat; Redis Streams y spool SQLite |
+| Motor de rutas y listas | Go, `net/http` | Listas, carrito, artículos, optimización y ruta vial opcional con ORS |
+| IA conversacional | Python, FastAPI | Chat con productos reales; Groq principal y Gemini respaldo |
 | PostgreSQL/PostGIS | PostgreSQL 15 | Persistencia con permisos separados por servicio |
 | Redis | Redis 7 | Cola de scraping y controles de autenticación |
 | Bot Discord | Go, discordgo | Operación de trabajos mediante la API |
 
-El inventario de clúster informado por el equipo para el cierre del Sprint 2
-incluye estos nueve componentes. **No es una consulta en vivo del clúster.**
-El código incluye además:
+El stack completo se levanta con `docker compose up -d --build`: Motor, IA y
+worker de scraping están incluidos por defecto; el bot es opcional
+(`--profile bot`). En Kubernetes el manifiesto del worker está en 0 réplicas por
+cuota; las réplicas reales del clúster deben verificarse en vivo.
 
-- **Motor de rutas/Listas (Go):** CRUD de listas implementado y opcional en
-  Compose; gestión de artículos y optimización de rutas pendientes.
-- **IA conversacional (FastAPI):** consulta Catálogo por HTTP y usa Gemini/Groq.
-  Existe en Compose, pero el cliente web y el enrutamiento del chat todavía no
-  están alineados. No está acreditado como flujo integrado en producción.
-- **Vistas simuladas:** misiones, rutas e historial no deben presentarse como
-  capacidades reales solo porque exista una pantalla. Las métricas del panel
-  dependen de los endpoints disponibles en cada servicio.
+Misiones, historial, planes, onboarding y preferencias dietéticas están fuera del
+MVP: no se presentan como capacidades reales. El detalle de qué se entregó, qué
+se recortó y qué se propone está en
+[Alcance del MVP frente a la propuesta](docs/ALCANCE_MVP_VS_PROPUESTO.md).
 
 ## Arquitectura
 
 ```text
 Navegador → Ingress/Nginx → Gateway → Identidad → PostgreSQL y Redis
-                                  → Catálogo → PostgreSQL
-                                  → Control → PostgreSQL y Redis Streams
+                                   → Catálogo → PostgreSQL
+                                   → Motor de rutas → PostgreSQL + Catálogo (HTTP) + ORS
+                                   → IA conversacional → Catálogo (HTTP) + Groq/Gemini
+                                   → Control → PostgreSQL y Redis Streams
 Bot Discord ─────────────────────→ Gateway        ↓
-                                             Scraper Go → Supermercados
-                                                 ↓
-                                        Gateway → Control → Catálogo
+                                              Scraper Go → Supermercados
+                                                  ↓
+                                         Gateway → Control → Catálogo
 ```
 
 El worker persiste lotes y progreso en un spool SQLite y envía los resultados por
@@ -62,10 +64,12 @@ sus casos de uso: se comunica por HTTP interno.
 
 | Prefijo | Destino |
 | --- | --- |
-| `/api/v1/auth/*`, `/api/v1/admin/usuarios/*` | Identidad |
+| `/api/v1/auth/*`, `/api/v1/admin/usuarios/*`, `/api/v1/usuarios/me/direcciones` | Identidad |
 | `/api/v1/productos*`, `/api/v1/admin/productos*` | Catálogo |
+| `/api/v1/listas*`, `/api/v1/rutas*` | Motor de rutas y listas |
+| `/api/v1/chat*` | IA conversacional |
 | `/api/v1/scraper/*`, `/health`, `/api/v1/health` | Control de scraping |
-| `/api/v1/listas*` | Motor de rutas, solo si se configura `RUTAS_URL` |
+| `/_gateway/live`, `/_gateway/ready`, `/_gateway/dependencies` | El propio Gateway |
 
 El Gateway no valida JWT: los servicios aplican autenticación y autorización.
 Scraping exige un token de servicio que **nunca debe enviarse al navegador**.
@@ -73,7 +77,7 @@ Los endpoints internos de Catálogo no se publican mediante el Gateway.
 
 ## Arranque local
 
-Flujo rápido para levantar todo el entorno desde cero y llegar a `recorrido_mvp.sh` **5 de 5**.
+Flujo rápido para levantar todo el entorno desde cero y llegar a `recorrido_mvp.sh` **6 de 6**.
 
 > **Nota para Windows:** ejecuta los scripts `.sh` desde **Git Bash** o **WSL2** (con Docker Desktop integrado). Los scripts usan `#!/usr/bin/env bash` y funcionan igual desde `bash`, `zsh` o `fish`.
 
@@ -88,7 +92,7 @@ El script verifica que tengas `docker compose`, `git`, `bash`, `curl`, `openssl`
 ### 2. Completar a mano las claves en `.env`
 
 Abre `.env` y completa al menos:
-- `GEMINI_API_KEY`: clave de Google AI Studio para que el chat IA funcione (`GROQ_API_KEY` es respaldo opcional).
+- `GROQ_API_KEY` o `GEMINI_API_KEY`: clave del proveedor IA para que el chat funcione (Groq es principal y Gemini respaldo).
 - `GOOGLE_CLIENT_ID`: Client ID OAuth de Google (Compose lo inyecta en Identidad y en el frontend).
 - `ADMIN_EMAILS`: correos de administradores separados por coma.
 
@@ -100,7 +104,10 @@ Abre `.env` y completa al menos:
 docker compose up -d --build
 ```
 
-Esto levanta `db`, `redis`, `identidad`, `catalogo`, `control_scraping`, `scraper_worker`, `motor_rutas`, `ia_conversacional`, `gateway` y `frontend` con `RUTAS_URL` e `IA_URL` configurados por defecto, y con PostgreSQL (`5432`) y Redis (`6379`) publicados solo en `127.0.0.1`. *(El bot de Discord es opcional: `--profile bot`.)*
+Esto levanta `db`, `redis`, `identidad`, `catalogo`, `control_scraping`,
+`scraper_worker`, `motor_rutas`, `ia_conversacional`, `gateway` y `frontend`, con
+PostgreSQL (`5432`) y Redis (`6379`) publicados solo en `127.0.0.1`. El bot de
+Discord es opcional (`--profile bot`).
 
 ### 4. Cargar el catálogo de datos de prueba
 
@@ -112,13 +119,15 @@ bash scripts/demo/cargar_catalogo.sh /ruta/al/catalogo_demo.sql.gz
 
 El script valida el archivo antes de tocar la base, cierra el último bloque `COPY` si viniera truncado, reemplaza `scraper.*` en una sola transacción y limpia precios menores a `100` y productos sin captura. Se puede re-ejecutar sin error.
 
-### 5. Verificar el recorrido completo (5 de 5)
+### 5. Verificar el recorrido completo (6 de 6)
 
 ```bash
 bash scripts/recorrido_mvp.sh
 ```
 
-Si todo está arriba y el catálogo cargado, los 5 pasos (registro local, búsqueda de producto, creación de lista, agregado de artículo y chat IA) deben marcar `OK`.
+Si todo está arriba y el catálogo cargado, los 6 pasos (cookie JWT de prueba o
+registro local, búsqueda de producto, creación de lista, agregado de artículo,
+chat IA y optimización de ruta) deben marcar `OK`.
 
 ---
 
@@ -143,9 +152,9 @@ Completar los siguientes valores antes de arrancar:
 | Variables | Uso |
 | --- | --- |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Inicialización de PostgreSQL; cambiar la contraseña de ejemplo |
-| `IDENTITY_DB_PASSWORD`, `CATALOGO_DB_PASSWORD`, `SCRAPING_DB_PASSWORD` | Credenciales distintas para cada dominio |
+| `IDENTITY_DB_PASSWORD`, `CATALOGO_DB_PASSWORD`, `SCRAPING_DB_PASSWORD`, `RUTAS_DB_PASSWORD` | Credenciales distintas para cada dominio |
 | `JWT_SECRET` | Clave compartida de sesión, al menos 32 bytes |
-| `CATALOGO_INTERNAL_TOKEN` | Autenticación Control → Catálogo |
+| `CATALOGO_INTERNAL_TOKEN`, `CATALOGO_CONSULTA_TOKEN` | Autenticación interna de Catálogo (ingesta y lectura) |
 | `SCRAPING_SERVICE_TOKEN` | Autenticación worker/bot → Control |
 
 Generar cada contraseña y token por separado, por ejemplo con
@@ -153,7 +162,7 @@ Generar cada contraseña y token por separado, por ejemplo con
 issues. No cambiar las contraseñas de un volumen existente solo editando `.env`:
 la rotación debe coordinarse con PostgreSQL.
 
-Google SSO, correo e IA requieren configuración adicional; sus variables están
+Google SSO e IA requieren configuración adicional; sus variables están
 documentadas en `.env.example`. Las claves `VITE_*` son públicas para el navegador:
 no colocar allí contraseñas, tokens internos ni claves de proveedores IA.
 
@@ -165,9 +174,11 @@ docker compose up -d --build db redis identidad catalogo control_scraping gatewa
 docker compose ps
 ```
 
-Este comando permite probar web/API sin arrancar el bot sin credenciales, la IA
-sin configuración ni el worker que podría consumir trabajos existentes. No es
-necesario preparar mapas ni OTP.
+Este comando permite probar web/API sin arrancar el bot ni el worker que podría
+consumir trabajos existentes. Para el recorrido completo se usa
+`docker compose up -d --build` (incluye Motor, IA y worker). No es necesario
+preparar mapas ni OTP: las teselas OSM se cargan en el navegador y ORS solo se
+usa si se pide el recorrido por calles.
 
 | Acceso local | URL |
 | --- | --- |
@@ -179,22 +190,17 @@ necesario preparar mapas ni OTP.
 No hay una cuenta administradora predefinida documentada. La asignación inicial
 del rol `admin` corresponde a un operador autorizado; no se elige al registrarse.
 
-### 3. Componentes opcionales
+### 3. Componentes y opciones
 
-- **Scraper Go:** Compose lo define como `scraper_worker`. Antes de arrancarlo,
-  comprobar categorías y cola. Hay una discrepancia en la configuración del
-  repositorio: Compose define `SCRAPER_CATEGORY_DIR=/app/categories`, pero el
-  Dockerfile copia las categorías a `/app/research`. Alinear ese valor mediante
-  configuración local antes de ejecutar `docker compose up -d --build scraper_worker`.
-  Esta limpieza documental no cambia el runtime ni dispara trabajos.
-- **Bot:** configurar `DISCORD_BOT_TOKEN` y `DISCORD_CHANNEL_ID` en el entorno de
-  Compose y ejecutar `docker compose up -d --build bot_discord`.
-- **IA:** configurar Gemini/Groq y ejecutar
-  `docker compose up -d --build ia_conversacional`. No implica que el chat web
-  quede integrado automáticamente.
-- **Listas:** seguir el [README del motor](backend/motor_rutas/README.md), definir
-  `RUTAS_DB_PASSWORD` y `RUTAS_URL=http://motor-rutas:8001`, provisionar el rol y
-  ejecutar `docker compose --profile rutas up -d --build motor_rutas gateway`.
+- **Scraper Go:** corre por defecto como `scraper_worker`. La ruta de categorías
+  ya está alineada en `/app/research` entre Compose y el Dockerfile.
+- **Bot:** configurar `DISCORD_BOT_TOKEN` y `DISCORD_CHANNEL_ID` y ejecutar
+  `docker compose --profile bot up -d --build bot_discord`.
+- **IA:** corre por defecto; para responder necesita `GROQ_API_KEY` o
+  `GEMINI_API_KEY`. El chat se consume en `/api/v1/chat` a través del Gateway.
+- **Motor de rutas y listas:** corre por defecto, sin perfil adicional. ORS es
+  opcional y solo interviene en el modo vial explícito (`RUTAS_ORS_URL` y
+  `RUTAS_ORS_API_KEY`).
 
 ### Datos y operación diaria
 
@@ -220,8 +226,8 @@ backend/catalogo/         Productos, precios, fuentes e ingesta
 backend/control_scraping/ Coordinación de trabajos
 backend/scraper_go/       Worker y spiders Go
 backend/bot_discord/      Integración operativa con Discord
-backend/ia_conversacional/ Asistente IA; integración web pendiente
-backend/motor_rutas/      Listas y prototipos de optimización
+backend/ia_conversacional/ Asistente IA; chat integrado por el Gateway
+backend/motor_rutas/      Listas, carrito y optimización de rutas
 infrastructure/          SQL y manifiestos Kubernetes
 scripts/                 Pruebas de integración y herramientas
 docs/                    Guías, diagramas, requisitos y bibliografía
@@ -257,7 +263,8 @@ cuotas y probes antes de desplegar. **No aplicar toda la carpeta recursivamente*
 contiene recursos opcionales e históricos, incluido el despliegue del scraper Python.
 Fortio es una herramienta de pruebas, no un servicio necesario para la aplicación.
 
-- [Índice de documentación y vigencia](docs/README.md).
+- [Alcance del MVP frente a la propuesta](docs/ALCANCE_MVP_VS_PROPUESTO.md): objetivo, recortes, flujo punta a punta, recorrido en código y futuro.
+- [Objetivo y estado del MVP](docs/OBJETIVO_MVP.md) y [índice de documentación](docs/README.md).
 - [Frontend: configuración, rutas y límites](frontend/web/README.md).
 - [Gateway](backend/gateway/README.md) e [Identidad](backend/identidad/README.md).
 - [Catálogo](backend/catalogo/README.md) y [scraper Go](backend/scraper_go/README.md).
