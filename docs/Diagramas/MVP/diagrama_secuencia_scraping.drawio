@@ -1,0 +1,110 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="04_ciclo_scraping" id="PZQUmBtT5FIXm6axRiCc">
+    <mxGraphModel dx="1255" dy="832" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-1" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Bot o admin" vertex="1">
+          <mxGeometry height="540" width="170" x="5" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-2" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Gateway" vertex="1">
+          <mxGeometry height="540" width="170" x="225" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;" value="Control" vertex="1">
+          <mxGeometry height="540" width="170" x="445" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-4" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="Redis Streams" vertex="1">
+          <mxGeometry height="540" width="170" x="665" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-5" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;" value="Scraper Go" vertex="1">
+          <mxGeometry height="540" width="170" x="885" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-6" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;size=50;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;" value="Catálogo" vertex="1">
+          <mxGeometry height="540" width="170" x="1105" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-7" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="POST /api/v1/scraper/... (token de servicio)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="90" y="96" as="sourcePoint" />
+            <mxPoint x="310" y="96" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-8" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Reenvía">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="310" y="142" as="sourcePoint" />
+            <mxPoint x="530" y="142" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;curved=1;labelBackgroundColor=default;fontColor=default;" value="Guarda trabajo + outbox en una transacción">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="530" y="188" as="sourcePoint" />
+            <mxPoint x="570" y="188" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="El publicador lleva el trabajo al stream">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="530" y="234" as="sourcePoint" />
+            <mxPoint x="750" y="234" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-11" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="El worker consume el trabajo">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="280" as="sourcePoint" />
+            <mxPoint x="970" y="280" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-12" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;curved=1;labelBackgroundColor=default;fontColor=default;" value="Extrae y guarda en el spool SQLite">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="970" y="326" as="sourcePoint" />
+            <mxPoint x="1010" y="326" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Envía lotes por HTTP">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="970" y="372" as="sourcePoint" />
+            <mxPoint x="310" y="372" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-14" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Reenvía">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="310" y="418" as="sourcePoint" />
+            <mxPoint x="530" y="418" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-15" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" value="Entrega durable al endpoint interno (CATALOGO_INTERNAL_TOKEN)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="530" y="464" as="sourcePoint" />
+            <mxPoint x="1190" y="464" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-16" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;curved=1;labelBackgroundColor=default;fontColor=default;" value="Productos, precios y recibo del lote en una transacción (idempotente)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-110" y="-10" as="offset" />
+            <mxPoint x="1190" y="510" as="sourcePoint" />
+            <mxPoint x="1230" y="510" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontColor=#1a1a1a;" value="Leyenda: dominio de cada participante" vertex="1">
+          <mxGeometry height="120" width="340" x="4.5" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-18" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-19" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Catálogo" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-20" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="62" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-21" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Control de scraping y Scraper" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-22" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="4pHxSwxMgcMCpnLNU-Fu-23" parent="4pHxSwxMgcMCpnLNU-Fu-17" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Datos: PostgreSQL y Redis" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="86" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

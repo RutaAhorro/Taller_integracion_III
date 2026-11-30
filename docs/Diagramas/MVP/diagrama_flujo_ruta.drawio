@@ -1,0 +1,100 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="06_ruta_decision" id="SUGujNgZyZuRKw9HXbS2">
+    <mxGraphModel dx="958" dy="689" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="_ofZDGWE033tEue4NIP0-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Artículos de la lista + ofertas con stock" vertex="1">
+          <mxGeometry height="78" width="260" x="149" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;spacingLeft=48;spacingRight=48;fontColor=#1a1a1a;" value="¿Algún artículo sin oferta?" vertex="1">
+          <mxGeometry height="241" width="241" x="159" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Sale del cálculo y se informa en no_cubiertos" vertex="1">
+          <mxGeometry height="78" width="260" x="350" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Conjuntos de 1 a 3 sucursales que venden algo de la lista" vertex="1">
+          <mxGeometry height="102" width="260" x="149" y="579" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-5" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;spacingLeft=56;spacingRight=56;fontColor=#1a1a1a;" value="¿Algún conjunto cubre todos los artículos?" vertex="1">
+          <mxGeometry height="278" width="278" x="141" y="731" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Costo de cada conjunto: productos (precio más barato × cantidad) + traslado (solo vehículo)" vertex="1">
+          <mxGeometry height="126" width="260" x="149" y="1259" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Compra parcial: conjuntos de mayor cobertura;&lt;br&gt;los faltantes salen como fuera_del_maximo_de_paradas" vertex="1">
+          <mxGeometry height="126" width="285" x="350" y="1070" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Orden: menor total → menos paradas → menor distancia → menor ID" vertex="1">
+          <mxGeometry height="102" width="260" x="149" y="1435" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-9" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;spacingLeft=75;spacingRight=75;fontColor=#1a1a1a;" value="¿La ganadora tiene varias tiendas&lt;br&gt;y su total con traslado ahorra $500 o menos frente a la mejor tienda sola?" vertex="1">
+          <mxGeometry height="374" width="374" x="93" y="1587" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Recomienda la tienda sola" vertex="1">
+          <mxGeometry height="54" width="249" x="8" y="2035" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Recomienda la ganadora" vertex="1">
+          <mxGeometry height="54" width="239" x="307" y="2035" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Ruta con paradas, subtotales y ahorro" vertex="1">
+          <mxGeometry height="78" width="260" x="149" y="2139" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-13" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-1" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-14" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-2" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-3" value="Sí">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-15" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-2" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-4" value="No">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-16" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-3" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-17" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-4" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-18" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-5" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-6" value="Sí">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="13" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-19" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-5" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-7" value="No">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-15" y="12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-20" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-7" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-21" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-6" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-8" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-22" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-8" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-9" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-23" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-9" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-10" value="Sí">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="13" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-24" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-9" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-11" value="No">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-25" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-10" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-12" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="_ofZDGWE033tEue4NIP0-26" edge="1" parent="1" source="_ofZDGWE033tEue4NIP0-11" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="_ofZDGWE033tEue4NIP0-12" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

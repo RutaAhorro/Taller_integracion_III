@@ -1,0 +1,163 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="01_arquitectura_vista1_peticiones" id="JfIzp6sXjUjCQ9jCUR0Q">
+    <mxGraphModel dx="2402" dy="1132" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#999999;verticalAlign=top;container=1;collapsible=0;fontStyle=1;dashed=1;fontColor=#333333;" value="Ingress Nginx" vertex="1">
+          <mxGeometry height="372" width="228" x="144" y="188" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-2" parent="gaLYN3VcQ_12zgToyFKE-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="miweb-…&lt;br&gt;/ y /api/v1" vertex="1">
+          <mxGeometry height="95.76237623762376" width="163.95505617977528" x="32.02247191011236" y="49.10891089108911" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-3" parent="gaLYN3VcQ_12zgToyFKE-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="api-…&lt;br&gt;/" vertex="1">
+          <mxGeometry height="102" width="168.37" x="27.61" y="233.27" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#999999;verticalAlign=top;container=1;collapsible=0;fontStyle=1;dashed=1;fontColor=#333333;" value="Servicios de dominio" vertex="1">
+          <mxGeometry height="667" width="266" x="947" y="78" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-5" parent="gaLYN3VcQ_12zgToyFKE-4" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" value="Identidad&lt;br&gt;Go :8080" vertex="1">
+          <mxGeometry height="78" width="126" x="70" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-6" parent="gaLYN3VcQ_12zgToyFKE-4" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;" value="Catálogo&lt;br&gt;Go :8080" vertex="1">
+          <mxGeometry height="78" width="126" x="70" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-7" parent="gaLYN3VcQ_12zgToyFKE-4" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1a1a1a;" value="Motor de rutas y listas&lt;br&gt;Go :8001" vertex="1">
+          <mxGeometry height="78" width="216" x="25" y="298" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-8" parent="gaLYN3VcQ_12zgToyFKE-4" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;" value="IA conversacional&lt;br&gt;FastAPI :8002" vertex="1">
+          <mxGeometry height="78" width="185" x="41" y="426" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-9" parent="gaLYN3VcQ_12zgToyFKE-4" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;" value="Control de scraping&lt;br&gt;Go :8080" vertex="1">
+          <mxGeometry height="78" width="199" x="34" y="554" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#999999;verticalAlign=top;container=1;collapsible=0;fontStyle=1;dashed=1;fontColor=#333333;" value="Datos" vertex="1">
+          <mxGeometry height="710" width="265" x="1384" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-11" parent="gaLYN3VcQ_12zgToyFKE-10" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="PostgreSQL 15 + PostGIS&lt;br&gt;esquemas api · rutas · scraper" vertex="1">
+          <mxGeometry height="134" width="215" x="25" y="307" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-12" parent="gaLYN3VcQ_12zgToyFKE-10" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;" value="Redis 7" vertex="1">
+          <mxGeometry height="66" width="69" x="98" y="43" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Usuario&lt;br&gt;navegador" vertex="1">
+          <mxGeometry height="78" width="136" x="-40" y="300.5" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="Frontend&lt;br&gt;React 19 + Nginx :3000" vertex="1">
+          <mxGeometry height="78" width="228" x="469" y="206" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1a1a1a;" value="API Gateway&lt;br&gt;Go :8080&lt;br&gt;solo enruta" vertex="1">
+          <mxGeometry height="102" width="153" x="506" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-16" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-13" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="gaLYN3VcQ_12zgToyFKE-2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-17" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-13" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="gaLYN3VcQ_12zgToyFKE-3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-18" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-2" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-14" value="/">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-19" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-2" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-15" value="/api/v1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-20" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-3" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=#F2F2F2;" target="gaLYN3VcQ_12zgToyFKE-15" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-21" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-15" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-5" value="/auth · /admin/usuarios&lt;br&gt;/usuarios/me/direcciones">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-69" y="-19" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-22" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-15" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-6" value="/productos · /admin/productos">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="25" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-23" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-15" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=light-dark(#ffffff, #1d1d1d);fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-7" value="/listas · /rutas">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-24" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-15" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-8" value="/chat">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-25" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-15" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-9" value="/scraper · /swagger">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="55" y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-26" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-5" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;strokeColor=#6c8ebf;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-11" value="app_identity">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-25" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-27" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-6" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;strokeColor=#82b366;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-11" value="app_catalogo">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-25" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-28" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-7" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;strokeColor=#d79b00;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-11" value="app_rutas">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-29" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-9" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;strokeColor=#d6b656;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-11" value="app_scraping">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-41" y="-12.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-30" edge="1" parent="1" source="gaLYN3VcQ_12zgToyFKE-5" style="html=1;rounded=0;endArrow=block;endFill=1;labelBackgroundColor=default;strokeColor=#6c8ebf;fontColor=default;" target="gaLYN3VcQ_12zgToyFKE-12" value="límite de intentos">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-25" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-31" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontColor=#1a1a1a;" value="Leyenda: dominio de cada servicio" vertex="1">
+          <mxGeometry height="204" width="340" x="-140" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-32" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-33" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Identidad" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-34" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="62" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-35" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Catálogo" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-36" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-37" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Motor de rutas y Listas" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="86" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-38" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-39" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="IA conversacional" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-40" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-41" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Control de scraping y Scraper" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="142" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-42" parent="gaLYN3VcQ_12zgToyFKE-31" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="" vertex="1">
+          <mxGeometry height="18" width="30" x="12" y="174" as="geometry" />
+        </mxCell>
+        <mxCell id="gaLYN3VcQ_12zgToyFKE-43" parent="gaLYN3VcQ_12zgToyFKE-31" style="text;html=1;align=left;verticalAlign=middle;fontColor=#1a1a1a;" value="Datos: PostgreSQL y Redis" vertex="1">
+          <mxGeometry height="26" width="276" x="52" y="170" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
